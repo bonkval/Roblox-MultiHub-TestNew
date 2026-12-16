@@ -22,6 +22,23 @@ namespace RobloxMultiHub
                 "ValMultiRBX first launch", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (choice != DialogResult.Yes) return choice == DialogResult.No;
 
+            try
+            {
+                Copy(legacy, target);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("The import could not finish. Restart ValMultiRBX to try again.\r\n\r\n" + ex.Message,
+                    "ValMultiRBX import", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+        }
+
+        internal static void Copy(string legacy, string target)
+        {
+            string accounts = Path.Combine(legacy, "accounts.dat");
+            string settings = Path.Combine(legacy, "settings.json");
             string staging = target + ".import-" + Guid.NewGuid().ToString("N");
             try
             {
@@ -41,13 +58,6 @@ namespace RobloxMultiHub
                     }
                 }
                 Directory.Move(staging, target);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("The import could not finish. Restart ValMultiRBX to try again.\r\n\r\n" + ex.Message,
-                    "ValMultiRBX import", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return false;
             }
             finally
             {

@@ -86,3 +86,23 @@ try {
 } finally {
  $form.Dispose()
 }
+
+$legacy = Join-Path $testDir 'Legacy'
+$imported = Join-Path $testDir 'Imported'
+$null = [IO.Directory]::CreateDirectory($legacy)
+$fixture = [byte[]]@(80, 1, 2, 3, 4)
+[IO.File]::WriteAllBytes((Join-Path $legacy 'accounts.dat'), $fixture)
+[IO.File]::WriteAllText((Join-Path $legacy 'settings.json'), '{"Groups":["SmokeGroup"],"StartupPreset":"Do not start","Layout":{"Rows":3}}')
+$importType = $assembly.GetType('RobloxMultiHub.LegacyImport')
+$copy = $importType.GetMethod('Copy',[Reflection.BindingFlags]'Static, NonPublic')
+$null = $copy.Invoke($null,[object[]]@([string]$legacy,[string]$imported))
+$settingsCopy = Get-Content -LiteralPath (Join-Path $imported 'settings.json') -Raw | ConvertFrom-Json
+if ($settingsCopy.Groups[0] -ne 'SmokeGroup' -or $settingsCopy.Layout.Rows -ne 3 -or $settingsCopy.StartupPreset) {
+ throw 'Legacy import did not isolate its settings'
+}
+$copiedBytes = [IO.File]::ReadAllBytes((Join-Path $imported 'accounts.dat'))
+$originalBytes = [IO.File]::ReadAllBytes((Join-Path $legacy 'accounts.dat'))
+if (($copiedBytes -join ',') -ne ($fixture -join ',') -or ($originalBytes -join ',') -ne ($fixture -join ',')) {
+ throw 'Legacy account data was altered'
+}
+'PASS: legacy import preserves account bytes and isolates startup settings'
