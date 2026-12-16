@@ -15,6 +15,7 @@ namespace RobloxMultiHub
             public Account Account;
             public LaunchSpec Destination;
             public string State = "Queued";
+            public bool Stalled;
         }
 
         readonly List<QueueEntry> batch = new List<QueueEntry>();
@@ -79,7 +80,7 @@ namespace RobloxMultiHub
             queuePause.Text = queuePaused ? "Resume" : "Pause";
             queuePause.Enabled = launchCts != null && pending > 0;
             queueCancel.Enabled = queuePause.Enabled && !launchCts.IsCancellationRequested;
-            queueRetry.Enabled = launchCts == null && failed > 0;
+            queueRetry.Enabled = !launching && launchCts == null && failed > 0;
             RefreshQueueDetails();
         }
 
@@ -130,6 +131,7 @@ namespace RobloxMultiHub
                             RefreshQueue(reason);
                             await Task.Delay(1000, token);
                         }
+                        entry.Stalled = false;
                         entry.State = "Starting";
                         RefreshQueue(null);
                         try
@@ -145,6 +147,7 @@ namespace RobloxMultiHub
                                 Task<bool> launch = Launcher.LaunchAsync(account, destination, AddLog);
                                 if (await Task.WhenAny(launch, Task.Delay(25000)) != launch && !launch.IsCompleted)
                                 {
+                                    entry.Stalled = true;
                                     SendSessionAlert(account, "the launch is taking longer than expected");
                                     RefreshQueue("Still waiting for " + AppState.Name(account));
                                 }
@@ -157,6 +160,7 @@ namespace RobloxMultiHub
                             Log.Error("Queue account launch", ex);
                             AddLog("Launch failed for " + AppState.Name(entry.Account) + ": " + ex.Message);
                         }
+                        entry.Stalled = false;
                         RefreshQueue(queuePaused ? "Paused by you" : null);
                         UpdateStatusCells();
                         if (entry != entries[entries.Count - 1]) await Task.Delay(delay * 1000, token);

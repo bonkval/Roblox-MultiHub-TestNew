@@ -397,6 +397,7 @@ namespace RobloxMultiHub
             if (btnLaunch != null) btnLaunch.Enabled = !on;
             if (btnLaunchAll != null) btnLaunchAll.Enabled = !on;
             if (btnStop != null) btnStop.Enabled = on;
+            if (queueStatus != null) RefreshQueue(null);
         }
 
         void StopLaunch()

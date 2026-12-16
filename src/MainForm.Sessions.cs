@@ -255,6 +255,7 @@ namespace RobloxMultiHub
             LiveInfo live = AppState.Live(account);
             if (live.Locked) return "Locked";
             if (live.CookieBad || account.LoginLost) return "Sign in again";
+            if (batch.Any(e => e.Account.Id == account.Id && e.State == "Starting" && e.Stalled)) return "Launch stalled";
             if (batch.Any(e => e.Account.Id == account.Id && e.State == "Failed")) return "Launch failed";
             if (exitedSessions.ContainsKey(account.Id)) return "Client exited";
             return null;
