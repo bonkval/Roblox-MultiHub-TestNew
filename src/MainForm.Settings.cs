@@ -541,8 +541,8 @@ namespace RobloxMultiHub
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
                 {
                     if (k == null) return;
-                    if (on) k.SetValue("RobloxMultiHub", "\"" + Application.ExecutablePath + "\" --minimized");
-                    else k.DeleteValue("RobloxMultiHub", false);
+                    if (on) k.SetValue("ValMultiRBX", "\"" + Application.ExecutablePath + "\" --minimized");
+                    else k.DeleteValue("ValMultiRBX", false);
                 }
             }
             catch (Exception ex) { AddLog("Could not change the startup entry: " + ex.Message); }

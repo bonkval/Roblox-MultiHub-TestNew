@@ -28,7 +28,7 @@ namespace RobloxMultiHub
         // an administrator's password) and must still use YOUR data folder.
         public static void Init(string dataDir)
         {
-            Dir = !string.IsNullOrEmpty(dataDir) ? dataDir : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobloxMultiHub");
+            Dir = !string.IsNullOrEmpty(dataDir) ? dataDir : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ValMultiRBX");
             Directory.CreateDirectory(Dir);
             BackupDir = Path.Combine(Dir, "Backups");
             SettingsPath = Path.Combine(Dir, "settings.json");

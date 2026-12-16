@@ -35,13 +35,14 @@ namespace RobloxMultiHub
 
             // Two copies of this app would fight over the Roblox lock, so only allow one.
             bool created;
-            single = new Mutex(true, "RobloxMultiHub_SingleInstance_v1", out created);
+            single = new Mutex(true, "ValMultiRBX_SingleInstance_v1", out created);
             if (!created)
             {
                 MessageBox.Show("ValMultiRBX is already running. Look for it in your taskbar.", "ValMultiRBX", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
+            if (!LegacyImport.Offer()) return;
             Store.Init();
             Lang.Init();
             Theme.Set(Store.Settings.Theme != "Light");
