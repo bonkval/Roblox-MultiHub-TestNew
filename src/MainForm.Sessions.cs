@@ -16,6 +16,10 @@ namespace RobloxMultiHub
         Panel sessionDetailPanel;
         bool sessionDetailsHidden;
         Button sessionResolve;
+        Label sessionSelectionCount;
+        bool refreshingSessionRows;
+        readonly System.Collections.Generic.HashSet<string> sessionSelection =
+            new System.Collections.Generic.HashSet<string>();
         Button attentionButton;
         bool attentionOnly;
         readonly System.Collections.Generic.Dictionary<string, LaunchSpec> exitedSessions =
@@ -52,10 +56,24 @@ namespace RobloxMultiHub
                 sessionRows.Columns[3].Width = sessionCompact.Checked ? 0 : 65;
             };
 
-            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 72, WrapContents = true };
+            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 97, WrapContents = true };
+            sessionSelectionCount = Ui.Lbl("0 selected", "muted");
+            sessionSelectionCount.Margin = new Padding(5, 9, 8, 0);
+            footer.Controls.Add(sessionSelectionCount);
+            footer.Controls.Add(Ui.Btn("Select visible", 100, delegate
+            {
+                foreach (ListViewItem row in sessionRows.Items) row.Selected = true;
+            }, ""));
+            footer.Controls.Add(Ui.Btn("Clear selection", 106, delegate
+            {
+                sessionSelection.Clear();
+                RefreshSessions();
+            }, ""));
             footer.Controls.Add(Ui.Btn("Launch", 74, delegate { WithSession(LaunchOne); }, ""));
             footer.Controls.Add(Ui.Btn("Focus", 65, delegate { WithSession(FocusSession); }, ""));
-            footer.Controls.Add(Ui.Btn("Park", 62, delegate { WithSession(ParkSession); }, ""));
+            footer.Controls.Add(Ui.Btn("Park selected", 102, delegate { ParkSessionSelection(); }, ""));
+            footer.Controls.Add(Ui.Btn("Restore selected", 110, delegate { RestoreSessionSelection(); }, ""));
+            footer.Controls.Add(Ui.Btn("Retry selected", 104, delegate { RetrySessionSelection(); }, ""));
             footer.Controls.Add(Ui.Btn("Park group", 90, delegate { ParkGroup(); }, ""));
             footer.Controls.Add(Ui.Btn("Stop", 65, delegate { WithSession(StopAccount); }, ""));
             sessionResolve = Ui.Btn("Resolve", 103, delegate { WithSession(ResolveSessionIssue); }, "");
@@ -66,7 +84,7 @@ namespace RobloxMultiHub
 
             sessionRows = new ListView
             {
-                Dock = DockStyle.Fill, View = View.Details, MultiSelect = false,
+                Dock = DockStyle.Fill, View = View.Details, MultiSelect = true,
                 FullRowSelect = true, HideSelection = false, Tag = "rows"
             };
             sessionRows.Columns.Add("Account", 155);
@@ -79,7 +97,15 @@ namespace RobloxMultiHub
                 int fixedWidth = sessionRows.Columns.Cast<ColumnHeader>().Where((column, index) => index != 1).Sum(column => column.Width);
                 sessionRows.Columns[1].Width = Math.Max(120, sessionRows.ClientSize.Width - fixedWidth - SystemInformation.VerticalScrollBarWidth);
             };
-            sessionRows.SelectedIndexChanged += delegate { UpdateSessionDetail(); };
+            sessionRows.ItemSelectionChanged += delegate(object sender, ListViewItemSelectionChangedEventArgs e)
+            {
+                Account account = e.Item.Tag as Account;
+                if (refreshingSessionRows || account == null) return;
+                if (e.IsSelected) sessionSelection.Add(account.Id);
+                else sessionSelection.Remove(account.Id);
+                UpdateSelectionLabel();
+                UpdateSessionDetail();
+            };
             sessionRows.DoubleClick += delegate { WithSession(FocusSession); };
             BuildSessionWindowMenu();
             footer.Controls.Add(Ui.Btn("Details", 72, delegate
@@ -159,11 +185,12 @@ namespace RobloxMultiHub
             if (sessionRows == null || sessionRows.IsDisposed) return;
             string query = sessionSearch.Text.Trim();
             string group = sessionGroups.SelectedIndex > 0 ? sessionGroups.SelectedItem as string : null;
-            string selected = SelectedSessionId();
+            sessionSelection.RemoveWhere(id => !Store.Accounts.Any(a => a.Id == id));
             int attentionCount = Store.Accounts.Count(a => SessionIssue(a) != null);
             attentionButton.Text = attentionOnly ? "Show all sessions" : "Needs attention (" + attentionCount + ")";
             var accounts = Store.Accounts.Where(a => (!attentionOnly || SessionIssue(a) != null) && (group == null || a.Group == group) &&
                 (query.Length == 0 || (AppState.Name(a) + " " + a.Username + " " + a.Group).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0));
+            refreshingSessionRows = true;
             sessionRows.BeginUpdate();
             try
             {
@@ -196,12 +223,13 @@ namespace RobloxMultiHub
                     if (!string.IsNullOrWhiteSpace(account.Group) && Store.Settings.GroupColors != null &&
                         Store.Settings.GroupColors.TryGetValue(account.Group, out swatch))
                         row.BackColor = Theme.DarkSwatch(swatch);
-                    row.Selected = selected == account.Id;
+                    row.Selected = sessionSelection.Contains(account.Id);
                     index++;
                 }
                 while (sessionRows.Items.Count > index) sessionRows.Items.RemoveAt(sessionRows.Items.Count - 1);
             }
-            finally { sessionRows.EndUpdate(); }
+            finally { sessionRows.EndUpdate(); refreshingSessionRows = false; }
+            UpdateSelectionLabel();
             UpdateSessionDetail();
         }
 

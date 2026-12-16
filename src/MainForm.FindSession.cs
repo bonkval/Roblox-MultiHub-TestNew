@@ -79,6 +79,7 @@ namespace RobloxMultiHub
         {
             attentionOnly = false;
             ShowPage("Sessions");
+            sessionSelection.Clear();
             sessionSearch.Clear();
             sessionGroups.SelectedIndex = 0;
             RefreshSessions();
