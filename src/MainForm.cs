@@ -125,6 +125,7 @@ namespace RobloxMultiHub
 
             BuildShell();
             BuildHomePage();
+            BuildSessionsPage();
             BuildAccounts();
             BuildLaunchPage();
             BuildServersPage();
@@ -136,7 +137,7 @@ namespace RobloxMultiHub
             BuildHelpPage();
             BuildBetaPage();
             ApplyTheme();
-            ShowPage(currentPage != "" ? currentPage : "Home");
+            ShowPage(currentPage != "" ? currentPage : "Sessions");
             RefreshAccountList();
             SetView(Store.Settings.View == "Cards");
             if (tick != null) tick.Start();
@@ -415,6 +416,7 @@ namespace RobloxMultiHub
 
             FlowLayoutPanel top = NewNavFlow();
             top.Dock = DockStyle.Top;
+            top.Controls.Add(NavBtn("Sessions", "Sessions", false, null));
             top.Controls.Add(NavBtn("Home", Lang.T("\U0001F3E0  Home"), false, null));
             top.Controls.Add(NavBtn("Launch", Lang.T("\U0001F680  Launch"), false, null));
             top.Controls.Add(NavBtn("Servers", Lang.T("\U0001F310  Servers"), false, null));
@@ -635,6 +637,7 @@ namespace RobloxMultiHub
             Panel toP;
             if (!pages.TryGetValue(key, out toP)) { StyleNav(); return; }
             StyleNav();
+            if (key == "Sessions") { RefreshSessionGroups(); RefreshSessions(); }
             if (key == "Layout") RefreshWindowList();
             if (key == "Monitor") RefreshMonitor();
             if (key == "Presets") RefreshPresetList();
@@ -799,6 +802,7 @@ namespace RobloxMultiHub
                     }
                 }
                 if (!bg && currentPage == "Layout" && tickN % 2 == 0) RefreshWindowList();
+                if (!bg && currentPage == "Sessions" && tickN % 2 == 0) RefreshSessions();
                 if (!bg && currentPage == "Monitor" && tickN % 2 == 0) RefreshMonitor();
                 if (!bg && Store.Settings.ShowPresence && tickN % Math.Max(10, Store.Settings.PresenceSec) == 0) RefreshPresence();
                 if (tickN % Math.Max(10, Store.Settings.WatcherSec) == 0) RunWatcher();
