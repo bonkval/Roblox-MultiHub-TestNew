@@ -256,7 +256,7 @@ namespace RobloxMultiHub
             p.Opt("The main saving.",
                 "Background clients get the lowest CPU priority and Windows' efficiency mode, so the client you are playing always gets the CPU first. Recommended on.",
                 chkMaxIdle);
-            chkMaxTrim = Ui.Chk("Trim the memory of background windows", Store.Settings.MaxAltsTrim, null);
+            chkMaxTrim = Ui.Chk("Trim background clients under sustained RAM pressure", Store.Settings.MaxAltsTrim, null);
             p.Opt("Frees unused RAM of background windows.",
                 "Empties the working set of each background client, which pushes memory it is not actively using back to Windows. No admin rights needed - it only touches the clients this app launched.",
                 chkMaxTrim);

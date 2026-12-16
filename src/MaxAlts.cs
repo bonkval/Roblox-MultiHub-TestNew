@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 
 namespace RobloxMultiHub
@@ -16,15 +18,21 @@ namespace RobloxMultiHub
         const uint PROCESS_SET_INFORMATION = 0x0200;
         const uint PROCESS_SET_QUOTA = 0x0100;
 
-        static DateTime lastTrim = DateTime.MinValue;
+        static DateTime pressureSince;
+        static DateTime nextTrim;
+        static DateTime nextFaultSample;
+        static Task<double> faultSample;
+        static double paging = -1;
+        static double pagingBeforeTrim;
+        static int trimmedPid;
+        static long priorResident;
 
         // Called from the main timer (every couple of seconds).
         public static void Tick()
         {
             if (!Store.Settings.MaxAlts) return;
             int active = ActiveRobloxPid();
-            bool trimNow = (DateTime.UtcNow - lastTrim).TotalSeconds >= 20;
-            bool trimmedAny = false;
+
             // ONE window enumeration for the whole tick (MinimizeIfNeeded used to enumerate PER PID:
             // nine clients meant nine full desktop walks every two seconds)
             List<WinInfo> wins = null;
@@ -49,12 +57,53 @@ namespace RobloxMultiHub
                     SetEfficiency(pid, true);
                 }
                 if (wins != null) MinimizeIfNeeded(pid, wins);
-                if (Store.Settings.MaxAltsTrim && trimNow) { TrimWorkingSet(pid); trimmedAny = true; }
+
             }
-            if (trimmedAny) lastTrim = DateTime.UtcNow;
+            if (Store.Settings.MaxAltsTrim) TrimUnderPressure(active);
         }
 
         // Puts every Roblox client back to normal (called when the switch is turned off, or at shutdown).
+        static void TrimUnderPressure(int activePid)
+        {
+            DateTime now = DateTime.UtcNow;
+            int load;
+            long total, available;
+            if (!MemClean.Status(out load, out total, out available) || available > Math.Max(512L << 20, total / 16))
+            {
+                pressureSince = DateTime.MinValue;
+                return;
+            }
+            if (pressureSince == DateTime.MinValue) pressureSince = now;
+            if (faultSample != null && faultSample.IsCompleted)
+            {
+                paging = faultSample.Status == TaskStatus.RanToCompletion ? faultSample.Result : -1;
+                faultSample = null;
+            }
+            if (faultSample == null && now >= nextFaultSample)
+            {
+                faultSample = Task.Run((Func<double>)CapProber.ReadFaults);
+                nextFaultSample = now.AddSeconds(8);
+            }
+            UsageSample recent;
+            if (trimmedPid != 0 && (paging > Math.Max(50, pagingBeforeTrim * 2) ||
+                (UsageMonitor.Samples.TryGetValue(trimmedPid, out recent) && recent.Ram >= priorResident * 0.90)))
+            {
+                nextTrim = now.AddMinutes(3);
+                trimmedPid = 0;
+            }
+            if ((now - pressureSince).TotalSeconds < 20 || now < nextTrim || paging < 0 || paging > 50) return;
+            Instance candidate = Launcher.Instances.Where(i => !i.UserClosed && i.Pid != activePid &&
+                    (DateTime.Now - i.Started).TotalMinutes >= 2 && UsageMonitor.Samples.ContainsKey(i.Pid))
+                .OrderByDescending(i => UsageMonitor.Samples[i.Pid].Ram).FirstOrDefault();
+            if (candidate == null) return;
+            priorResident = UsageMonitor.Samples[candidate.Pid].Ram;
+            if (priorResident < (256L << 20)) return;
+            TrimWorkingSet(candidate.Pid);
+            trimmedPid = candidate.Pid;
+            pagingBeforeTrim = paging;
+            nextTrim = now.AddSeconds(60);
+        }
+
         public static void Reset()
         {
             foreach (int pid in Launcher.RobloxPids())

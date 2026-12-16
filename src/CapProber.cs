@@ -39,7 +39,7 @@ namespace RobloxMultiHub
         static DateTime lastClean = DateTime.MinValue;
 
         // WMI gives locale-independent property names; the English "Memory" counter names do not survive localization.
-        static double ReadFaults()
+        internal static double ReadFaults()
         {
             try
             {
