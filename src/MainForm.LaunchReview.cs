@@ -41,12 +41,14 @@ namespace RobloxMultiHub
                 grid.Columns.Add("target", "Destination");
                 grid.Columns.Add("status", "Status");
                 grid.Columns.Add("override", "New Place ID (optional)");
+                grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "include", HeaderText = "Launch", FillWeight = 55 });
                 for (int column = 0; column < 3; column++) grid.Columns[column].ReadOnly = true;
                 foreach (DataGridViewColumn column in grid.Columns) column.SortMode = DataGridViewColumnSortMode.NotSortable;
 
                 var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, FlowDirection = FlowDirection.RightToLeft };
                 Button cancel = Ui.Btn("Back", 75, delegate { dialog.DialogResult = DialogResult.Cancel; }, "");
                 var ready = new List<QueueEntry>();
+                Button fixLogin = Ui.Btn("Fix selected login", 137, null, "");
                 Button launch = Ui.Btn("Launch ready accounts", 172, delegate
                 {
                     grid.EndEdit();
@@ -54,7 +56,7 @@ namespace RobloxMultiHub
                     for (int i = 0; i < candidates.Count; i++)
                     {
                         QueueEntry entry = candidates[i];
-                        if (ReviewIssue(entry.Account, ReviewDestination(grid.Rows[i], entry)) == null)
+                        if (Equals(grid.Rows[i].Cells[4].Value, true) && ReviewIssue(entry.Account, ReviewDestination(grid.Rows[i], entry)) == null)
                             ready.Add(new QueueEntry { Account = entry.Account, Destination = ReviewDestination(grid.Rows[i], entry) });
                     }
                     if (ready.Count > 0) dialog.DialogResult = DialogResult.OK;
@@ -70,18 +72,33 @@ namespace RobloxMultiHub
                         string issue = ReviewIssue(entry.Account, destination);
                         row.Cells[1].Value = destination == null ? "Choose a Place ID" : destination.Describe();
                         row.Cells[2].Value = issue ?? "Ready";
-                        if (issue == null) count++;
+                        if (issue == null && Equals(row.Cells[4].Value, true)) count++;
                     }
                     launch.Enabled = count > 0;
                     launch.Text = "Launch ready (" + count + ")";
                 };
-                foreach (QueueEntry entry in candidates) grid.Rows.Add(AppState.Name(entry.Account), "", "", "");
+                foreach (QueueEntry entry in candidates) grid.Rows.Add(AppState.Name(entry.Account), "", "", "", true);
                 grid.CellValueChanged += delegate(object sender, DataGridViewCellEventArgs args)
                 {
-                    if (args.RowIndex >= 0 && args.ColumnIndex == 3) refresh();
+                    if (args.RowIndex >= 0 && args.ColumnIndex >= 3) refresh();
                 };
                 footer.Controls.Add(cancel);
                 footer.Controls.Add(launch);
+                footer.Controls.Add(fixLogin);
+                grid.CurrentCellDirtyStateChanged += delegate
+                {
+                    if (grid.IsCurrentCellDirty && grid.CurrentCell is DataGridViewCheckBoxCell)
+                        grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+                };
+                fixLogin.Click += delegate
+                {
+                    if (grid.CurrentRow == null) return;
+                    Account account = candidates[grid.CurrentRow.Index].Account;
+                    if (!Dialogs.EditAccounts(dialog, new List<Account> { account })) return;
+                    Store.SaveAccounts();
+                    RefreshAccountList();
+                    refresh();
+                };
                 dialog.Controls.Add(grid);
                 dialog.Controls.Add(footer);
                 dialog.CancelButton = cancel;
@@ -105,7 +122,7 @@ namespace RobloxMultiHub
                 return "Already running";
             LiveInfo live = AppState.Live(account);
             if (live.Locked) return "Account locked";
-            if (live.CookieBad || string.IsNullOrWhiteSpace(account.Cookie)) return "Sign in again from Accounts";
+            if (live.CookieBad || account.LoginLost || string.IsNullOrWhiteSpace(account.Cookie)) return "Sign in again from Accounts";
             if (destination == null) return "Enter a valid Place ID";
             return null;
         }
