@@ -77,6 +77,7 @@ namespace RobloxMultiHub
 
         void OpenSessionDetails(Account account)
         {
+            attentionOnly = false;
             ShowPage("Sessions");
             sessionSearch.Clear();
             sessionGroups.SelectedIndex = 0;

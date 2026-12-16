@@ -12,6 +12,10 @@ namespace RobloxMultiHub
         ComboBox sessionGroups;
         CheckBox sessionCompact;
         Label sessionDetail;
+        Button attentionButton;
+        bool attentionOnly;
+        readonly System.Collections.Generic.Dictionary<string, LaunchSpec> exitedSessions =
+            new System.Collections.Generic.Dictionary<string, LaunchSpec>();
 
         void BuildSessionsPage()
         {
@@ -27,6 +31,12 @@ namespace RobloxMultiHub
             top.Controls.Add(sessionSearch);
             top.Controls.Add(sessionGroups);
             top.Controls.Add(sessionCompact);
+            attentionButton = Ui.Btn("Needs attention", 134, delegate
+            {
+                attentionOnly = !attentionOnly;
+                RefreshSessions();
+            }, "");
+            top.Controls.Add(attentionButton);
             sessionSearch.TextChanged += delegate { RefreshSessions(); };
             sessionGroups.DropDown += delegate { RefreshSessionGroups(); };
             sessionGroups.SelectedIndexChanged += delegate { RefreshSessions(); };
@@ -40,6 +50,7 @@ namespace RobloxMultiHub
             footer.Controls.Add(Ui.Btn("Launch", 74, delegate { WithSession(LaunchOne); }, ""));
             footer.Controls.Add(Ui.Btn("Focus", 65, delegate { WithSession(FocusSession); }, ""));
             footer.Controls.Add(Ui.Btn("Stop", 65, delegate { WithSession(StopAccount); }, ""));
+            footer.Controls.Add(Ui.Btn("Resolve", 74, delegate { WithSession(ResolveSessionIssue); }, ""));
             sessionDetail = Ui.Lbl("", "muted");
             sessionDetail.Margin = new Padding(8, 8, 0, 0);
             footer.Controls.Add(sessionDetail);
@@ -84,7 +95,9 @@ namespace RobloxMultiHub
             string query = sessionSearch.Text.Trim();
             string group = sessionGroups.SelectedIndex > 0 ? sessionGroups.SelectedItem as string : null;
             string selected = SelectedSessionId();
-            var accounts = Store.Accounts.Where(a => (group == null || a.Group == group) &&
+            int attentionCount = Store.Accounts.Count(a => SessionIssue(a) != null);
+            attentionButton.Text = attentionOnly ? "Show all sessions" : "Needs attention (" + attentionCount + ")";
+            var accounts = Store.Accounts.Where(a => (!attentionOnly || SessionIssue(a) != null) && (group == null || a.Group == group) &&
                 (query.Length == 0 || (AppState.Name(a) + " " + a.Username + " " + a.Group).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0));
             sessionRows.BeginUpdate();
             try
@@ -95,9 +108,9 @@ namespace RobloxMultiHub
                     Instance instance = SessionInstance(account);
                     QueueEntry entry = batch.LastOrDefault(e => e.Account.Id == account.Id);
                     LaunchSpec target = instance != null ? instance.Spec : entry != null ? entry.Destination : SavedSpec(account);
-                    LiveInfo live = AppState.Live(account);
+                    string issue = SessionIssue(account);
                     string state = instance != null ? "Running" :
-                        live.Locked ? "Locked" : live.CookieBad ? "Sign in again" :
+                        issue != null ? issue :
                         entry != null && entry.State != "Running" ? entry.State : "Stopped";
                     UsageSample usage = null;
                     if (instance != null) UsageMonitor.Samples.TryGetValue(instance.Pid, out usage);
@@ -146,6 +159,45 @@ namespace RobloxMultiHub
                 if (instance != null && UsageMonitor.Samples.TryGetValue(instance.Pid, out usage))
                     sessionDetail.Text = "GPU " + usage.Gpu.ToString("0.0") + "%";
             });
+        }
+
+        string SessionIssue(Account account)
+        {
+            LiveInfo live = AppState.Live(account);
+            if (live.Locked) return "Locked";
+            if (live.CookieBad || account.LoginLost) return "Sign in again";
+            if (batch.Any(e => e.Account.Id == account.Id && e.State == "Failed")) return "Launch failed";
+            if (exitedSessions.ContainsKey(account.Id)) return "Client exited";
+            return null;
+        }
+
+        void TrackSessionExits()
+        {
+            foreach (Instance instance in Launcher.Instances)
+            {
+                if (instance.UserClosed) continue;
+                if (Launcher.IsAlive(instance.Pid)) exitedSessions.Remove(instance.Account.Id);
+                else if (instance.Spec != null && !exitedSessions.ContainsKey(instance.Account.Id))
+                    exitedSessions.Add(instance.Account.Id, instance.Spec.Copy());
+            }
+            foreach (string id in exitedSessions.Keys.Where(i => !Store.Accounts.Any(a => a.Id == i)).ToArray())
+                exitedSessions.Remove(id);
+        }
+
+        async void ResolveSessionIssue(Account account)
+        {
+            string issue = SessionIssue(account);
+            if (issue == "Sign in again") { AddByBrowser(); return; }
+            if (issue == "Locked") { AddLog("Check " + AppState.Name(account) + " on Roblox before signing in again."); return; }
+            if (launching || issue == null) return;
+            QueueEntry entry = batch.LastOrDefault(e => e.Account.Id == account.Id && e.State == "Failed");
+            LaunchSpec destination;
+            if (entry != null) destination = entry.Destination;
+            else if (!exitedSessions.TryGetValue(account.Id, out destination)) return;
+            SetLaunching(true);
+            try { await RunLaunch(new System.Collections.Generic.List<Account> { account }, destination, false); }
+            catch (Exception ex) { Log.Error("Resolve session", ex); AddLog("Could not retry " + AppState.Name(account) + "."); }
+            finally { SetLaunching(false); }
         }
 
         void FocusSession(Account account)

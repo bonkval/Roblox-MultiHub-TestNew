@@ -787,6 +787,7 @@ namespace RobloxMultiHub
                     UsageMonitor.Update();
                     WebhookStatus.Tick();
                     WebhookShots.Tick();
+                    TrackSessionExits();
                     Launcher.SweepZombies();
                     Launcher.ApplyLowMemoryPriority();
                     Launcher.ApplyTaskbarHiding();
