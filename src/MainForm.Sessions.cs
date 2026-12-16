@@ -49,6 +49,8 @@ namespace RobloxMultiHub
             var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 72, WrapContents = true };
             footer.Controls.Add(Ui.Btn("Launch", 74, delegate { WithSession(LaunchOne); }, ""));
             footer.Controls.Add(Ui.Btn("Focus", 65, delegate { WithSession(FocusSession); }, ""));
+            footer.Controls.Add(Ui.Btn("Park", 62, delegate { WithSession(ParkSession); }, ""));
+            footer.Controls.Add(Ui.Btn("Park group", 90, delegate { ParkGroup(); }, ""));
             footer.Controls.Add(Ui.Btn("Stop", 65, delegate { WithSession(StopAccount); }, ""));
             footer.Controls.Add(Ui.Btn("Resolve", 74, delegate { WithSession(ResolveSessionIssue); }, ""));
             sessionDetail = Ui.Lbl("", "muted");
@@ -109,7 +111,7 @@ namespace RobloxMultiHub
                     QueueEntry entry = batch.LastOrDefault(e => e.Account.Id == account.Id);
                     LaunchSpec target = instance != null ? instance.Spec : entry != null ? entry.Destination : SavedSpec(account);
                     string issue = SessionIssue(account);
-                    string state = instance != null ? "Running" :
+                    string state = instance != null ? (IsSessionParked(instance) ? "Parked" : "Running") :
                         issue != null ? issue :
                         entry != null && entry.State != "Running" ? entry.State : "Stopped";
                     UsageSample usage = null;
@@ -186,6 +188,7 @@ namespace RobloxMultiHub
 
         void TrackSessionExits()
         {
+            PruneParkedWindows();
             foreach (Instance instance in Launcher.Instances)
             {
                 if (instance.UserClosed) continue;
@@ -220,6 +223,7 @@ namespace RobloxMultiHub
             WinInfo window = WindowLayout.FindRobloxWindows().FirstOrDefault(w => w.Pid == instance.Pid && w.HasWindow);
             if (window == null) { AddLog("The window for " + AppState.Name(account) + " is still starting."); return; }
             if (window.Minimized) Native.ShowWindow(window.Hwnd, Native.SW_RESTORE);
+            parkedWindows.Remove(instance.Pid);
             Native.ForceForeground(window.Hwnd);
         }
     }

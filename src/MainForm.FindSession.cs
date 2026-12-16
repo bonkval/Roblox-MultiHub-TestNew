@@ -45,7 +45,7 @@ namespace RobloxMultiHub
                     foreach (Account account in matches)
                     {
                         Instance instance = SessionInstance(account);
-                        string state = instance == null ? "Stopped" : "Running";
+                        string state = instance == null ? "Stopped" : IsSessionParked(instance) ? "Parked" : "Running";
                         results.Items.Add(AppState.Name(account) + "   " + state);
                     }
                     if (results.Items.Count > 0) results.SelectedIndex = 0;
