@@ -44,13 +44,14 @@ namespace RobloxMultiHub
             return true;
         }
 
-        internal static string LaunchPressure(bool recovering)
+        internal static string LaunchPressure(bool recovering, int requestedRamMb = 0)
         {
             var status = new MEMORYSTATUSEX();
             status.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
             if (!GlobalMemoryStatusEx(ref status)) return null;
             const ulong mb = 1024 * 1024;
             ulong ramFloor = Math.Max(512 * mb, Math.Min(1536 * mb, status.ullTotalPhys / 16));
+            ramFloor = Math.Max(ramFloor, (ulong)Math.Max(0, requestedRamMb) * mb);
             ulong commitFloor = 768 * mb;
             if (recovering)
             {

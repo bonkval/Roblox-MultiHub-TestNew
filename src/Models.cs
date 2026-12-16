@@ -96,6 +96,20 @@ namespace RobloxMultiHub
         public bool WriteUnlisted = false;  // also write custom flags that are not on Roblox's allowlist
     }
 
+    public class GamePerformanceProfile
+    {
+        public long PlaceId;
+        public int LaunchFps;
+        public int AvailableRamMb;
+        public GfxSettings Graphics;
+
+        public static GamePerformanceProfile Find(long placeId)
+        {
+            return placeId > 0 && Store.Settings.GameProfiles != null ?
+                Store.Settings.GameProfiles.Find(profile => profile.PlaceId == placeId) : null;
+        }
+    }
+
     public class GameEntry
     {
         public long PlaceId;
@@ -198,6 +212,7 @@ namespace RobloxMultiHub
         // the purely-visual work (the watcher, webhook and screenshots keep running).
         public bool SessionAlerts;
         public List<string> BackgroundSessionIds = new List<string>();
+        public List<GamePerformanceProfile> GameProfiles = new List<GamePerformanceProfile>();
         public bool BackgroundLight = true;
 
         // Discord Rich Presence ("Playing Roblox MultiHub" on your profile). Needs a Discord Application ID.

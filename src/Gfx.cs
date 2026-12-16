@@ -102,10 +102,10 @@ namespace RobloxMultiHub
         }
 
         // Everything that will really be written: managed flags + the user's own flags (filtered).
-        public static Dictionary<string, object> Final(out List<string> ignored)
+        public static Dictionary<string, object> Final(out List<string> ignored, GfxSettings graphics = null)
         {
             ignored = new List<string>();
-            GfxSettings g = Store.Settings.Gfx;
+            GfxSettings g = graphics ?? Store.Settings.Gfx;
             Dictionary<string, object> d = Managed(g);
             string custom = Store.Settings.CustomClientSettings;
             if (!string.IsNullOrWhiteSpace(custom))

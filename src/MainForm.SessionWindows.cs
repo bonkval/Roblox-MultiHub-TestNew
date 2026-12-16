@@ -99,6 +99,43 @@ namespace RobloxMultiHub
             if (pids.Count > 0) ParkWindows(WindowLayout.FindRobloxWindows().Where(w => pids.Contains(w.Pid)));
         }
 
+        void EditGameProfile(Account account)
+        {
+            Instance instance = SessionInstance(account);
+            LaunchSpec destination = instance == null ? SavedSpec(account) : instance.Spec;
+            if (destination == null || destination.PlaceId <= 0) { AddLog("Set or launch a game for this account first."); return; }
+            GamePerformanceProfile existing = GamePerformanceProfile.Find(destination.PlaceId);
+            using (var dialog = new Form { Text = "Performance for place " + destination.PlaceId,
+                ClientSize = new Size(420, 230), StartPosition = FormStartPosition.CenterParent })
+            {
+                var body = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+                    WrapContents = false, Padding = new Padding(10) };
+                var fps = Ui.Num(0, 1000, existing == null ? 0 : existing.LaunchFps, 110);
+                var ram = Ui.Num(0, 32768, existing == null ? 0 : existing.AvailableRamMb, 110);
+                var graphics = Ui.Chk("Use current Performance graphics settings", existing != null && existing.Graphics != null, null);
+                body.Controls.Add(Ui.Lbl("Launch FPS (0 uses the existing account or global cap)", ""));
+                body.Controls.Add(fps);
+                body.Controls.Add(Ui.Lbl("RAM available before launch, MB (0 uses the default gate)", ""));
+                body.Controls.Add(ram);
+                body.Controls.Add(graphics);
+                UsageSample measured;
+                if (instance != null && UsageMonitor.Samples.TryGetValue(instance.Pid, out measured))
+                    body.Controls.Add(Ui.Lbl("This session: " + (measured.Ram / 1048576) + " MB resident RAM", "muted"));
+                body.Controls.Add(Ui.Btn("Save", 80, delegate { dialog.DialogResult = DialogResult.OK; }, "primary"));
+                dialog.Controls.Add(body);
+                Theme.Apply(dialog);
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (Store.Settings.GameProfiles == null) Store.Settings.GameProfiles = new List<GamePerformanceProfile>();
+                if (existing != null) Store.Settings.GameProfiles.Remove(existing);
+                if (fps.Value != 0 || ram.Value != 0 || graphics.Checked)
+                    Store.Settings.GameProfiles.Add(new GamePerformanceProfile { PlaceId = destination.PlaceId,
+                        LaunchFps = (int)fps.Value, AvailableRamMb = (int)ram.Value, Graphics = graphics.Checked ?
+                        (existing != null && existing.Graphics != null ? existing.Graphics :
+                        Json.From<GfxSettings>(Json.To(Store.Settings.Gfx))) : null });
+                Store.SaveSettings();
+            }
+        }
+
         void BuildSessionWindowMenu()
         {
             var menu = new ContextMenuStrip();
@@ -108,6 +145,7 @@ namespace RobloxMultiHub
             menu.Items.Add(rejoin);
             var background = (ToolStripMenuItem)Ui.Item("Minimize when in background", delegate { WithSession(ToggleBackgroundProfile); });
             menu.Items.Add(background);
+            menu.Items.Add(Ui.Item("Game performance profile...", delegate { WithSession(EditGameProfile); }));
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
                 close.Enabled = rejoin.Enabled = background.Enabled = false;

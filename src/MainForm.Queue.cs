@@ -117,11 +117,13 @@ namespace RobloxMultiHub
                                 await Task.Delay(500, token);
                         }
                         token.ThrowIfCancellationRequested();
+                        GamePerformanceProfile profile = GamePerformanceProfile.Find(entry.Destination.PlaceId);
+                        int requestedRam = profile == null ? 0 : profile.AvailableRamMb;
                         bool recovering = false;
                         while (true)
                         {
                             token.ThrowIfCancellationRequested();
-                            string pressure = entries.Count > 1 ? MemClean.LaunchPressure(recovering) : null;
+                            string pressure = entries.Count > 1 || requestedRam > 0 ? MemClean.LaunchPressure(recovering, requestedRam) : null;
                             recovering = pressure != null;
                             string reason = queuePaused ? "Paused by you" : pressure;
                             if (reason == null) break;

@@ -418,12 +418,12 @@ namespace RobloxMultiHub
         // ---------- client settings (graphics flags) ----------
         // Writes the allowlisted flags chosen on the Performance page into Roblox's ClientAppSettings.json.
         // Called right before every launch, so the same settings apply to every account until changed.
-        public static void WriteClientSettings(string exe)
+        public static void WriteClientSettings(string exe, GfxSettings graphics = null)
         {
             try
             {
                 List<string> ignored;
-                Dictionary<string, object> flags = Gfx.Final(out ignored);
+                Dictionary<string, object> flags = Gfx.Final(out ignored, graphics);
                 string dir = Path.Combine(Path.GetDirectoryName(exe), "ClientSettings");
                 string file = Path.Combine(dir, "ClientAppSettings.json");
                 if (flags.Count == 0)
@@ -853,12 +853,14 @@ namespace RobloxMultiHub
                 bool direct = Store.Settings.LaunchMethod != "Protocol";
                 string exe = FindRobloxExe();
                 if (direct && exe == null) { log(who + "Roblox was not found. Install it from roblox.com (or switch the launch method to Protocol in Settings)."); return false; }
-                if (exe != null) WriteClientSettings(exe);
+                GamePerformanceProfile profile = GamePerformanceProfile.Find(spec.PlaceId);
+                int fps = a.FpsCap > 0 ? a.FpsCap : profile == null ? 0 : profile.LaunchFps;
+                if (exe != null) WriteClientSettings(exe, profile == null ? null : profile.Graphics);
                 ApplyVolume(log);
-                if (a.FpsCap > 0)
+                if (fps > 0)
                 {
-                    SetFpsCap(a.FpsCap, log);                      // this account has its own cap for this launch ...
-                    guard = new FpsGuard(a.FpsCap, log);           // ... and nothing may overwrite it while the client starts
+                    SetFpsCap(fps, log);                      // this account has its own cap for this launch ...
+                    guard = new FpsGuard(fps, log);           // ... and nothing may overwrite it while the client starts
                 }
                 else ApplyFpsCap(log);
 
@@ -987,7 +989,7 @@ namespace RobloxMultiHub
                     guard.Dispose();
                     guard = null;
                     ApplyFpsCap(log);
-                    log(who + "ran with its own FPS cap (" + a.FpsCap + "); the global FPS setting is active again.");
+                    log(who + "ran with its own FPS cap (" + fps + "); the global FPS setting is active again.");
                 }
                 return true;
             }
