@@ -168,6 +168,8 @@ namespace RobloxMultiHub
         public int CrashBreakerMax = 3;             // give up after this many relaunches...
         public int CrashBreakerWindowMin = 3;       // ...within this many minutes
         public int CrashBreakerCooldownMin = 10;    // then try that account again after this long
+        public bool ChatAntiAfk;
+        public List<ChatCalibration> ChatCalibrations = new List<ChatCalibration>();
         public bool AntiAfk = false;
         public int AntiAfkMin = 12;                 // how often anti-AFK runs; Roblox kicks after ~20 min
         public string AntiAfkAction = "Nudge";      // Nudge (mouse) | Space (jump) | Zoom

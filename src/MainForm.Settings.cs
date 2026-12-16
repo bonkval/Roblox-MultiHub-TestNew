@@ -32,9 +32,6 @@ namespace RobloxMultiHub
         RoundTextBox tbWebhook;
         CheckBox chkDiscordRpc;
         RoundTextBox tbDiscordAppId;
-        NumericUpDown numAntiAfk;
-        ComboBox cbAntiAfkAction;
-        DateTime lastAntiAfk = DateTime.Now;
         ComboBox cbTheme;
         ComboBox cbLang;
         Label lblStorage;
@@ -133,16 +130,10 @@ namespace RobloxMultiHub
                 "ON by default. Without it, auto-relaunch would keep restarting an account forever if it crashes or is locked straight away - spamming launches and Discord alerts. With it on, if the watcher has to relaunch the same account this many times within a few minutes, it gives up on that one account and leaves it alone for about " + S.CrashBreakerCooldownMin + " minutes (or until you launch it yourself). The other accounts keep running normally.",
                 chkCrashBreaker, Ui.Fld("Give up after", 90), numCrashMax);
 
-            chkAntiAfk = Ui.Chk("Anti-AFK", S.AntiAfk, null);
-            numAntiAfk = Ui.Num(1, 120, S.AntiAfkMin, 70);
-            p.Opt("How often the anti-AFK input runs.",
-                "Roblox disconnects an account after about 20 minutes without input. With this ON, every X minutes each Roblox window that this app started is brought to the front for about a third of a second, gets one small input (exactly like your own mouse / keyboard) and then the window you were using is put back. You see a short flash. The window you are using yourself is skipped, and nothing in Roblox is changed.\n\n12 minutes is the recommended value (comfortably under Roblox's ~20 minute limit).\n\nRisk: like multi-instance, this automates input, which Roblox may not like. Use it with your own accounts.",
-                chkAntiAfk, Ui.Fld("Every (minutes)", 110), numAntiAfk);
-            cbAntiAfkAction = Ui.Cmb(330, AntiAfk.ActionNames);
-            cbAntiAfkAction.SelectedIndex = Math.Max(0, Array.IndexOf(AntiAfk.ActionIds, S.AntiAfkAction));
-            p.Opt("Which input is sent.",
-                "Mouse nudge (recommended): moves the mouse a few pixels and back. It resets Roblox's idle timer but does NOT move your character, so auto-hatch, auto-farm and AFK setups keep running.\n\nJump (Space): the older behaviour - the character jumps once. Simple, but a jump can briefly move you off an egg / spot and interrupt auto-hatch.\n\nZoom camera (I then O): zooms in and back out. No character movement; use it if mouse nudge does not work in a game.",
-                Ui.Fld("Anti-AFK action", 110), cbAntiAfkAction);
+            chkAntiAfk = Ui.Chk("Experimental: chat-toggle Anti-AFK when I am away", S.ChatAntiAfk, null);
+            p.Opt("Waits for 19 minutes without input to the client and two minutes without physical desktop input.",
+                "First calibrate the chat icon from a session's right-click menu. The app can briefly take focus and click that spot twice. Calibration is tied to the account, game, and window size. Parked clients are skipped. Roblox may ignore synthetic input.",
+                chkAntiAfk);
 
             p.Section("Discord alerts");
             chkWebhook = Ui.Chk("Send alerts to a Discord webhook", S.Webhook, null);
@@ -369,15 +360,7 @@ namespace RobloxMultiHub
             chkCrashBreaker.CheckedChanged += changed;
             numCrashMax.ValueChanged += changed;
             tbLauncherUrl.Leave += changed;
-            chkAntiAfk.CheckedChanged += delegate
-            {
-                if (loadingSettings) return;
-                OnSettingChanged();
-                lastAntiAfk = DateTime.Now;
-                AddLog(chkAntiAfk.Checked ? "Anti-AFK ON: every " + Store.Settings.AntiAfkMin + " min each Roblox window briefly comes to the front and jumps once." : "Anti-AFK OFF.");
-            };
-            numAntiAfk.ValueChanged += delegate { if (loadingSettings) return; OnSettingChanged(); lastAntiAfk = DateTime.Now; };
-            cbAntiAfkAction.SelectedIndexChanged += delegate { if (loadingSettings) return; OnSettingChanged(); };
+            chkAntiAfk.CheckedChanged += delegate { if (!loadingSettings) OnSettingChanged(); };
             cbTheme.SelectedIndexChanged += delegate { OnThemeChanged(); };
             cbLang.SelectedIndexChanged += delegate { OnLanguageChanged(); };
             chkStartup.CheckedChanged += delegate { if (loadingSettings) return; OnSettingChanged(); SetStartup(chkStartup.Checked); };
@@ -417,9 +400,7 @@ namespace RobloxMultiHub
                 numCrashMax.Value = Math.Max(numCrashMax.Minimum, Math.Min(numCrashMax.Maximum, S.CrashBreakerMax));
             }
             chkStartup.Checked = S.StartWithWindows;
-            chkAntiAfk.Checked = S.AntiAfk;
-            numAntiAfk.Value = Math.Max(numAntiAfk.Minimum, Math.Min(numAntiAfk.Maximum, S.AntiAfkMin));
-            cbAntiAfkAction.SelectedIndex = Math.Max(0, Array.IndexOf(AntiAfk.ActionIds, S.AntiAfkAction));
+            chkAntiAfk.Checked = S.ChatAntiAfk;
             if (chkWebhook != null)
             {
                 chkWebhook.Checked = S.Webhook;
@@ -457,9 +438,7 @@ namespace RobloxMultiHub
             S.CrashBreaker = chkCrashBreaker.Checked;
             S.CrashBreakerMax = (int)numCrashMax.Value;
             S.StartWithWindows = chkStartup.Checked;
-            S.AntiAfk = chkAntiAfk.Checked;
-            S.AntiAfkMin = (int)numAntiAfk.Value;
-            S.AntiAfkAction = AntiAfk.ActionIds[Math.Max(0, cbAntiAfkAction.SelectedIndex)];
+            S.ChatAntiAfk = chkAntiAfk.Checked;
             string url = tbLauncherUrl.Text.Trim();
             S.PlaceLauncherUrl = url.Length == 0 ? "https://assetgame.roblox.com/game/PlaceLauncher.ashx" : url;
             S.Webhook = chkWebhook.Checked;
@@ -518,12 +497,6 @@ namespace RobloxMultiHub
                 MultiInstance.Stop();
                 AddLog("Multi-instance turned OFF. Only one Roblox window can run at a time.");
             }
-        }
-
-        async void RunAntiAfk()
-        {
-            lastAntiAfk = DateTime.Now;
-            await AntiAfk.Pulse(AddLog);
         }
 
         void CloseAllForLock()

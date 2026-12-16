@@ -1,117 +1,209 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
 namespace RobloxMultiHub
 {
-    // Keeps accounts from being kicked for idling (Roblox kicks after about 20 minutes without input).
-    // Every X minutes each Roblox window started by this app is brought to the front for a fraction of a
-    // second, gets a small input (exactly like your own mouse / keyboard), and the window you were using is
-    // put back. "Mouse nudge" is the default: it resets the idle timer without moving your character, so it
-    // does not interrupt things like auto-hatch. "Jump" presses Space (older behaviour).
-    public static class AntiAfk
+    public sealed class ChatCalibration
     {
-        public const int DefaultMin = 12;
-        static bool busy;
+        public string AccountId;
+        public long PlaceId;
+        public int Width, Height, X, Y;
+    }
 
-        public static readonly string[] ActionNames = new string[]
-        {
-            "Mouse nudge  (no gameplay effect - recommended)",
-            "Jump  (press Space)",
-            "Zoom camera  (press I then O)"
-        };
-        public static readonly string[] ActionIds = new string[] { "Nudge", "Space", "Zoom" };
+    partial class MainForm
+    {
+        static readonly TimeSpan ClientIdleThreshold = TimeSpan.FromMinutes(19);
+        static readonly TimeSpan DesktopIdleThreshold = TimeSpan.FromMinutes(2);
+        readonly Dictionary<Instance, DateTime> lastChatAttempt = new Dictionary<Instance, DateTime>();
+        bool chatPulseBusy;
+        bool calibratingChat;
 
-        public static async Task<int> Pulse(Action<string> log)
+        void CalibrateChat(Account account)
         {
-            if (busy) return 0;
-            busy = true;
-            int n = 0;
-            IntPtr fg = Native.GetForegroundWindow();
+            if (!calibratingChat) CaptureChatButton(account);
+        }
+
+        async void CaptureChatButton(Account account)
+        {
+            Instance instance = SessionInstance(account);
+            if (instance == null || instance.Spec == null || instance.Spec.PlaceId <= 0)
+            {
+                AddLog("Launch a known Roblox game before calibrating its chat button.");
+                return;
+            }
+            if (System.Windows.Forms.MessageBox.Show(this,
+                "Keep this client at the size you will use while away. Click OK, then hover over the chat toggle icon in the Roblox window for four seconds. No click is needed.",
+                "Calibrate chat toggle", System.Windows.Forms.MessageBoxButtons.OKCancel) != System.Windows.Forms.DialogResult.OK) return;
+            calibratingChat = true;
             try
             {
-                foreach (WinInfo w in WindowLayout.FindRobloxWindows())
+                FocusSession(account);
+                await Task.Delay(4000);
+                if (IsDisposed || SessionInstance(account) != instance) return;
+                using (new DpiScope())
                 {
-                    if (!w.HasWindow || w.Hwnd == fg) continue;              // the window you are using needs nothing
-                    Instance inst = Launcher.FindInstance(w.Pid);
-                    if (inst == null) continue;                               // only windows this app started
-                    if (await FocusPoke(w.Hwnd, w.Minimized)) n++;
-                    else log("Anti-AFK: could not reach " + AppState.Name(inst.Account) + " (Windows refused to bring it to the front).");
-                    await Task.Delay(50);
+                    WinInfo window = WindowLayout.FindRobloxWindows().FirstOrDefault(w => w.HasWindow && w.Pid == instance.Pid);
+                    Native.POINT origin, pointer;
+                    Native.RECT client;
+                    if (window == null || Native.GetForegroundWindow() != window.Hwnd ||
+                        !TryClient(window.Hwnd, out origin, out client) || !Native.GetCursorPos(out pointer) || !InsideWindow(window.Hwnd, pointer))
+                    {
+                        AddLog("Chat calibration skipped. Keep the pointer over the foreground Roblox chat button.");
+                        return;
+                    }
+                    int x = pointer.X - origin.X, y = pointer.Y - origin.Y;
+                    if (x < 0 || y < 0 || x >= client.Width || y >= client.Height)
+                    {
+                        AddLog("Move the pointer inside the Roblox game window and calibrate again.");
+                        return;
+                    }
+                    if (Store.Settings.ChatCalibrations == null) Store.Settings.ChatCalibrations = new List<ChatCalibration>();
+                    Store.Settings.ChatCalibrations.RemoveAll(c => c.AccountId == account.Id && c.PlaceId == instance.Spec.PlaceId);
+                    Store.Settings.ChatCalibrations.Add(new ChatCalibration { AccountId = account.Id, PlaceId = instance.Spec.PlaceId,
+                        Width = client.Width, Height = client.Height, X = x, Y = y });
+                    Store.SaveSettings();
+                    AddLog("Saved the chat-button position for " + AppState.Name(account) + " in this game and window size.");
                 }
             }
-            catch (Exception ex) { Log.Error("AntiAfk", ex); }
-            if (fg != IntPtr.Zero && Native.IsWindow(fg)) Native.ForceForeground(fg);   // give you your window back
-            busy = false;
-            return n;
+            catch (Exception ex) { Log.Error("Chat calibration", ex); }
+            finally { calibratingChat = false; }
         }
 
-        // Front for ~0.3 s, one small input, then on to the next window. Minimized windows are minimized again.
-        static async Task<bool> FocusPoke(IntPtr h, bool minimized)
+        bool CanTakeFocus()
         {
-            if (!Native.IsWindow(h)) return false;
-            if (minimized) Native.ShowWindow(h, Native.SW_RESTORE);
-            if (!Native.ForceForeground(h))
-            {
-                await Task.Delay(100);
-                if (!Native.ForceForeground(h)) { if (minimized) Native.ShowWindow(h, Native.SW_MINIMIZE); return false; }
-            }
-            await Task.Delay(120);                          // let Roblox notice it has the focus
-            await DoAction(h);
-            await Task.Delay(80);
-            if (minimized) Native.ShowWindow(h, Native.SW_MINIMIZE);
-            return true;
+            return Store.Settings.ChatAntiAfk && clientActivity.Available && !calibratingChat && !IsDisposed && !Disposing &&
+                clientActivity.DesktopIdle >= DesktopIdleThreshold &&
+                (macroForm == null || macroForm.IsDisposed || !macroForm.Busy);
         }
 
-        static async Task DoAction(IntPtr h)
+        async void RunAntiAfk()
         {
-            string act = Store.Settings.AntiAfkAction ?? "Nudge";
-            if (act == "Space")
+            if (chatPulseBusy || !CanTakeFocus() || Store.Settings.ChatCalibrations == null) return;
+            foreach (Instance stale in lastChatAttempt.Keys.Where(i => !Launcher.Instances.Contains(i)).ToList())
+                lastChatAttempt.Remove(stale);
+            var ready = Launcher.Instances.Where(i => !i.UserClosed && i.Spec != null && Launcher.IsAlive(i.Pid) &&
+                clientActivity.IdleFor(i) >= ClientIdleThreshold &&
+                (!lastChatAttempt.ContainsKey(i) || DateTime.UtcNow - lastChatAttempt[i] >= ClientIdleThreshold))
+                .Select(i => new { Instance = i, Calibration = Store.Settings.ChatCalibrations.FirstOrDefault(c =>
+                    c.AccountId == i.Account.Id && c.PlaceId == i.Spec.PlaceId) }).Where(pair => pair.Calibration != null).ToList();
+            if (ready.Count == 0) return;
+            chatPulseBusy = true;
+            long generation = clientActivity.InputGeneration;
+            try
             {
-                await Key(0x20, 0x39);                      // Space = jump
-            }
-            else if (act == "Zoom")
-            {
-                await Key(0x49, 0x17);                      // I = zoom in
-                await Task.Delay(60);
-                await Key(0x4F, 0x18);                      // O = zoom out (back to where it was)
-            }
-            else
-            {
-                // Mouse nudge. Roblox only sees mouse movement that happens OVER its own window, so first move
-                // the cursor to the middle of this window (the old code nudged wherever the cursor happened to
-                // be, which did nothing unless it was already on top of the window), nudge a few pixels, then
-                // put the cursor back where you had it. No character movement, so auto-hatch / auto-farm keeps
-                // running.
-                Native.POINT orig;
-                bool haveOrig = Native.GetCursorPos(out orig);
-                Native.RECT r;
-                if (Native.GetWindowRect(h, out r) && r.Width > 20 && r.Height > 20)
+                foreach (var pair in ready)
                 {
-                    int cx = (r.Left + r.Right) / 2;
-                    int cy = (r.Top + r.Bottom) / 2;
-                    Native.SetCursorPos(cx, cy);
-                    await Task.Delay(30);
-                    Native.mouse_event(Native.MOUSEEVENTF_MOVE, 4, 2, 0, UIntPtr.Zero);
-                    await Task.Delay(40);
-                    Native.mouse_event(Native.MOUSEEVENTF_MOVE, -4, -2, 0, UIntPtr.Zero);
-                    await Task.Delay(20);
-                    if (haveOrig) Native.SetCursorPos(orig.X, orig.Y);   // restore your cursor
-                }
-                else
-                {
-                    // fallback if the window rectangle is unavailable: plain relative nudge
-                    Native.mouse_event(Native.MOUSEEVENTF_MOVE, 4, 0, 0, UIntPtr.Zero);
-                    await Task.Delay(40);
-                    Native.mouse_event(Native.MOUSEEVENTF_MOVE, -4, 0, 0, UIntPtr.Zero);
+                    if (!CanTakeFocus() || generation != clientActivity.InputGeneration) break;
+                    Instance instance = pair.Instance;
+                    WinInfo window = WindowLayout.FindRobloxWindows().FirstOrDefault(w => w.HasWindow && !w.Minimized && w.Pid == instance.Pid);
+                    if (window == null) continue;
+                    if (window.Rect.Width < 120 || window.Rect.Height < 90) continue;
+                    await AttemptChatToggle(instance, window, pair.Calibration, generation);
                 }
             }
+            catch (Exception ex) { Log.Error("Chat Anti-AFK", ex); }
+            finally { chatPulseBusy = false; }
         }
 
-        static async Task Key(byte vk, byte scan)
+        bool CanClick(IntPtr target, long generation)
         {
-            Native.keybd_event(vk, scan, 0, UIntPtr.Zero);
-            await Task.Delay(70);
-            Native.keybd_event(vk, scan, Native.KEYEVENTF_KEYUP, UIntPtr.Zero);
+            return CanTakeFocus() && Native.GetForegroundWindow() == target && generation == clientActivity.InputGeneration;
         }
+
+        async Task AttemptChatToggle(Instance instance, WinInfo window, ChatCalibration calibration, long generation)
+        {
+            Native.POINT origin, pointer;
+            Native.RECT rect;
+            using (new DpiScope())
+            {
+                if (!TryClient(window.Hwnd, out origin, out rect) || rect.Width != calibration.Width ||
+                    rect.Height != calibration.Height || calibration.X < 0 || calibration.Y < 0 ||
+                    calibration.X >= rect.Width || calibration.Y >= rect.Height || !Native.GetCursorPos(out pointer)) return;
+            }
+            IntPtr previous = Native.GetForegroundWindow();
+            if (generation != clientActivity.InputGeneration || !CanTakeFocus()) return;
+            bool firstClick = false;
+            bool moved = false;
+            try
+            {
+                if (!Native.ForceForeground(window.Hwnd)) { lastChatAttempt[instance] = DateTime.UtcNow; return; }
+                await Task.Delay(140);
+                if (!CanClick(window.Hwnd, generation)) return;
+                using (new DpiScope())
+                {
+                    if (!TryClient(window.Hwnd, out origin, out rect) || rect.Width != calibration.Width || rect.Height != calibration.Height)
+                        return;
+                    var target = new Native.POINT { X = origin.X + calibration.X, Y = origin.Y + calibration.Y };
+                    if (!InsideWindow(window.Hwnd, target) || !CanClick(window.Hwnd, generation)) return;
+                    if (!MoveChatPointer(target)) return;
+                    moved = true;
+                    if (!CanClick(window.Hwnd, generation) || !InsideWindow(window.Hwnd, target)) return;
+                    ClickChat();
+                    firstClick = true;
+                    lastChatAttempt[instance] = DateTime.UtcNow;
+                }
+                await Task.Delay(180);
+                using (new DpiScope())
+                {
+                    Native.POINT current;
+                    Native.POINT recheckedOrigin;
+                    if (!CanClick(window.Hwnd, generation) || !TryClient(window.Hwnd, out recheckedOrigin, out rect) ||
+                        recheckedOrigin.X != origin.X || recheckedOrigin.Y != origin.Y ||
+                        rect.Width != calibration.Width || rect.Height != calibration.Height ||
+                        !Native.GetCursorPos(out current) || current.X != origin.X + calibration.X ||
+                        current.Y != origin.Y + calibration.Y || !InsideWindow(window.Hwnd, current)) return;
+                    ClickChat();
+                }
+                firstClick = false;
+                AddLog("Anti-AFK input attempted for " + AppState.Name(instance.Account) + " (two chat clicks).");
+            }
+            finally
+            {
+                if (firstClick) AddLog("Anti-AFK stopped after one click for " + AppState.Name(instance.Account) + ".");
+                if (generation == clientActivity.InputGeneration && Native.GetForegroundWindow() == window.Hwnd)
+                {
+                    if (moved) using (new DpiScope()) MoveChatPointer(pointer);
+                    if (previous != IntPtr.Zero && previous != window.Hwnd && Native.IsWindow(previous))
+                        Native.ForceForeground(previous);
+                }
+            }
+        }
+
+        static bool TryClient(IntPtr handle, out Native.POINT origin, out Native.RECT rectangle)
+        {
+            origin = new Native.POINT();
+            return Native.GetClientRect(handle, out rectangle) && ClientToScreen(handle, ref origin);
+        }
+
+        static bool InsideWindow(IntPtr handle, Native.POINT point)
+        {
+            IntPtr hit = ClientActivity.WindowFromPoint(point);
+            return hit != IntPtr.Zero && GetAncestor(hit, 2) == handle;
+        }
+
+        static bool MoveChatPointer(Native.POINT target)
+        {
+            System.Drawing.Rectangle desktop = System.Windows.Forms.SystemInformation.VirtualScreen;
+            if (desktop.Width <= 0 || desktop.Height <= 0 || !desktop.Contains(target.X, target.Y)) return false;
+            int x = (int)((((long)target.X - desktop.Left) * 65536 + desktop.Width - 1) / desktop.Width);
+            int y = (int)((((long)target.Y - desktop.Top) * 65536 + desktop.Height - 1) / desktop.Height);
+            Native.mouse_event(0xC001, x, y, 0, UIntPtr.Zero); // move, absolute, virtual desktop
+            Native.POINT actual;
+            return Native.GetCursorPos(out actual) && actual.X == target.X && actual.Y == target.Y;
+        }
+
+        static void ClickChat()
+        {
+            Native.mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+            Native.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+        }
+
+        [DllImport("user32.dll")]
+        static extern bool ClientToScreen(IntPtr window, ref Native.POINT point);
+        [DllImport("user32.dll")]
+        static extern IntPtr GetAncestor(IntPtr handle, uint flags);
     }
 }

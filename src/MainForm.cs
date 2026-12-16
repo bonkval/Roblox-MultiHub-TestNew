@@ -832,8 +832,7 @@ namespace RobloxMultiHub
                 if (!bg && currentPage == "Monitor" && tickN % 2 == 0) RefreshMonitor();
                 if (tickN % Math.Max(10, Store.Settings.PresenceSec) == 0 && (!bg || Store.Settings.GameExitAlerts)) RefreshPresence(!bg);
                 if (tickN % Math.Max(10, Store.Settings.WatcherSec) == 0) RunWatcher();
-                if (Store.Settings.AntiAfk && (DateTime.Now - lastAntiAfk).TotalMinutes >= Math.Max(1, Store.Settings.AntiAfkMin)
-                    && (macroForm == null || macroForm.IsDisposed || !macroForm.Busy)) RunAntiAfk();
+                if (Store.Settings.ChatAntiAfk) RunAntiAfk();
             }
             catch (Exception ex) { Log.Error("timer", ex); }
         }

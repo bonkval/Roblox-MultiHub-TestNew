@@ -215,7 +215,7 @@ namespace RobloxMultiHub
                         usage == null ? "" : usage.Cpu.ToString("0.0") + "%",
                         usage == null ? "" : (usage.Ram / 1048576).ToString() + " MB",
                         instance == null ? "" : ActivityTime(DateTime.Now - instance.Started),
-                        instance == null || !clientActivity.Available ? "" : ActivityTime(clientActivity.IdleFor(instance)) };
+                        instance == null || !clientActivity.Available ? "" : ActivityTime(clientActivity.IdleFor(instance)) + (clientActivity.IdleFor(instance) >= ClientIdleThreshold ? " idle" : "") };
                     ListViewItem row;
                     if (index == sessionRows.Items.Count) row = sessionRows.Items.Add(new ListViewItem(values));
                     else
@@ -296,6 +296,9 @@ namespace RobloxMultiHub
                         "CPU             " + usage.Cpu.ToString("0.0") + "%" + Environment.NewLine +
                         "GPU             " + usage.Gpu.ToString("0.0") + "%" + Environment.NewLine + trend;
                 }
+                DateTime attempted;
+                if (instance != null && lastChatAttempt.TryGetValue(instance, out attempted))
+                    sessionDetail.Text += Environment.NewLine + "Last chat attempt " + attempted.ToLocalTime().ToString("HH:mm:ss");
                 System.Collections.Generic.Queue<string> recentEvents;
                 if (sessionEvents.TryGetValue(account.Id, out recentEvents))
                     sessionDetail.Text += Environment.NewLine + Environment.NewLine + "Recent activity" +

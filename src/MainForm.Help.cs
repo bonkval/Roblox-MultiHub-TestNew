@@ -173,7 +173,7 @@ namespace RobloxMultiHub
                     "Right after a clean a window can hitch for a moment while it takes back what it needs - that is normal." },
 
                 new string[] { "Automation: anti-AFK and auto-relaunch",
-                    "Anti-AFK (Settings, off by default) - Roblox kicks accounts after about 20 minutes without input. When ON, every X minutes (default 12, you set it) each Roblox window started by this app comes to the front for about a third of a second, gets one small input and the window you were using is put back. The window you are using yourself is skipped. Pick the action: 'Mouse nudge' (default) resets the idle timer without moving your character, so auto-hatch / auto-farm keep running; 'Jump' presses Space; 'Zoom' presses I then O.",
+                    "Chat-toggle Anti-AFK is experimental and off by default. Calibrate the chat icon for a running account from Sessions. After 19 minutes without input to the client and two minutes without desktop activity, an eligible visible client is briefly focused for two clicks. Parked or resized windows are skipped. Use the last-attempt timestamp and passive game departure alerts to check what happened.",
                     "Auto-relaunch (Settings) - relaunches an account whose window disappeared (crash, kick, closed) into the same game. 'Also relaunch when the account left the game' catches windows that stay open after a disconnect." },
 
                 new string[] { "Macro recorder",

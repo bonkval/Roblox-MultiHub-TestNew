@@ -192,6 +192,7 @@ namespace RobloxMultiHub
             menu.Items.Add(restart);
             var background = (ToolStripMenuItem)Ui.Item("Minimize when in background", delegate { WithSession(ToggleBackgroundProfile); });
             menu.Items.Add(background);
+            menu.Items.Add(Ui.Item("Calibrate chat toggle...", delegate { WithSession(CalibrateChat); }));
             menu.Items.Add(Ui.Item("Locate window", delegate { WithSession(LocateSession); }));
             menu.Items.Add(Ui.Item("Game performance profile...", delegate { WithSession(EditGameProfile); }));
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
