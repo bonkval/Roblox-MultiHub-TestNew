@@ -491,43 +491,20 @@ namespace RobloxMultiHub
 
         async Task RunLaunch(List<Account> accs, LaunchSpec spec, bool allowSaved)
         {
-            launchCts = new CancellationTokenSource();
-            CancellationToken ct = launchCts.Token;
-            int delay = Math.Max(0, Store.Settings.LaunchDelaySec);
+            batch.Clear();
+            foreach (Account account in accs)
+            {
+                LaunchSpec destination = allowSaved && Store.Settings.UseSavedPerAccount ? ApplySaved(account, spec) : spec;
+                batch.Add(new QueueEntry { Account = account, Destination = destination.Copy() });
+            }
             AddLog("Launching " + accs.Count + " account(s): " + spec.Describe());
             if (spec.PlaceId > 0) AddRecent(spec.PlaceId);
-            try
-            {
-                for (int i = 0; i < accs.Count; i++)
-                {
-                    if (ct.IsCancellationRequested) break;
-                    Account acc = accs[i];
-                    Launcher.BreakerClear(acc);     // a launch you started yourself resets its crash breaker
-                    LaunchSpec per = ((allowSaved && Store.Settings.UseSavedPerAccount) ? ApplySaved(acc, spec) : spec).Copy();
-                    // A saved new-style share link needs resolving with this account's login before we can join it.
-                    if (per.Kind == "Private" && !string.IsNullOrEmpty(per.ShareCode) && string.IsNullOrEmpty(per.LinkCode))
-                    {
-                        if (!await ResolveSavedShare(acc, per)) { UpdateStatusCells(); continue; }
-                    }
-                    // If Roblox started an update (e.g. the previous account triggered one), let it finish before
-                    // launching the next account, so we don't pile clients into a half-installed update.
-                    if (Launcher.RobloxUpdating())
-                    {
-                        AddLog("Roblox is updating - waiting before launching the next account...");
-                        for (int w = 0; w < 720 && Launcher.RobloxUpdating() && !ct.IsCancellationRequested; w++)
-                            await Task.Delay(500, ct);
-                    }
-                    await Launcher.LaunchAsync(acc, per, AddLog);
-                    UpdateStatusCells();
-                    if (i < accs.Count - 1 && !ct.IsCancellationRequested) await Task.Delay(delay * 1000, ct);
-                }
-            }
-            catch (OperationCanceledException) { }
-            bool cancelled = ct.IsCancellationRequested;
-            launchCts = null;
+            await ProcessLaunchQueue(batch.ToList());
+            int started = batch.Count(entry => entry.State == "Running");
+            bool cancelled = batch.Any(entry => entry.State == "Cancelled");
             AddLog(cancelled ? "Launch cancelled." : "Launch sequence finished.");
             if (!cancelled && Store.Settings.WebhookBatch)
-                Webhook.Send("Launch finished", "Started " + accs.Count + " account(s): " + spec.Describe(), Webhook.Green);
+                Webhook.Send("Launch finished", "Started " + started + " of " + accs.Count + " account(s): " + spec.Describe(), Webhook.Green);
         }
 
         // ================= Discord bot: remote control =================

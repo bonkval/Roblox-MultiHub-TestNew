@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace RobloxMultiHub
+{
+    partial class MainForm
+    {
+        sealed class QueueEntry
+        {
+            public Account Account;
+            public LaunchSpec Destination;
+            public string State = "Queued";
+        }
+
+        readonly List<QueueEntry> batch = new List<QueueEntry>();
+        Label queueStatus;
+        Button queuePause, queueCancel, queueRetry;
+        ListBox queueDetails;
+        bool queuePaused;
+
+        void BuildQueueBar()
+        {
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Tag = "card" };
+            queueStatus = Ui.Lbl("Queue idle", "muted");
+            queueStatus.Margin = new Padding(8, 9, 12, 0);
+            bar.Controls.Add(queueStatus);
+            bar.Controls.Add(Ui.Btn("Details", 75, delegate { ShowQueueDetails(); }, ""));
+            queuePause = Ui.Btn("Pause", 80, delegate
+            {
+                queuePaused = !queuePaused;
+                RefreshQueue(queuePaused ? "Paused by you" : null);
+            }, "");
+            queueCancel = Ui.Btn("Cancel pending", 118, delegate { StopLaunch(); }, "");
+            queueRetry = Ui.Btn("Retry failed", 95, delegate { RetryFailedQueue(); }, "");
+            bar.Controls.Add(queuePause);
+            bar.Controls.Add(queueCancel);
+            bar.Controls.Add(queueRetry);
+            root.Controls.Add(bar, 0, 2);
+            RefreshQueue(null);
+        }
+
+        void ShowQueueDetails()
+        {
+            if (queueDetails != null) { queueDetails.FindForm().Activate(); return; }
+            var dialog = new Form { Text = "Launch queue", StartPosition = FormStartPosition.CenterParent, Size = new Size(600, 350) };
+            queueDetails = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true };
+            dialog.Controls.Add(queueDetails);
+            dialog.FormClosed += delegate { queueDetails = null; dialog.Dispose(); };
+            Theme.Apply(dialog);
+            RefreshQueueDetails();
+            dialog.Show(this);
+        }
+
+        void RefreshQueueDetails()
+        {
+            if (queueDetails == null) return;
+            queueDetails.BeginUpdate();
+            try
+            {
+                queueDetails.Items.Clear();
+                foreach (QueueEntry entry in batch)
+                    queueDetails.Items.Add(entry.State + "  |  " + AppState.Name(entry.Account) + "  |  " + entry.Destination.Describe());
+            }
+            finally { queueDetails.EndUpdate(); }
+        }
+
+        void RefreshQueue(string reason)
+        {
+            int pending = batch.Count(e => e.State == "Queued");
+            int failed = batch.Count(e => e.State == "Failed");
+            QueueEntry current = batch.FirstOrDefault(e => e.State == "Starting");
+            string summary = reason ?? (current == null ? "Launch queue" : "Starting " + AppState.Name(current.Account));
+            queueStatus.Text = batch.Count == 0 ? "Queue idle" : summary + "  |  " + pending + " pending  |  " + failed + " failed";
+            queuePause.Text = queuePaused ? "Resume" : "Pause";
+            queuePause.Enabled = launchCts != null && pending > 0;
+            queueCancel.Enabled = queuePause.Enabled && !launchCts.IsCancellationRequested;
+            queueRetry.Enabled = launchCts == null && failed > 0;
+            RefreshQueueDetails();
+        }
+
+        async void RetryFailedQueue()
+        {
+            if (launching) return;
+            List<QueueEntry> retry = batch.Where(e => e.State == "Failed" && Store.Accounts.Contains(e.Account)).ToList();
+            if (retry.Count == 0) return;
+            foreach (QueueEntry entry in retry) entry.State = "Queued";
+            SetLaunching(true);
+            try { await ProcessLaunchQueue(retry); }
+            catch (Exception ex) { Log.Error("Retry queue", ex); AddLog("Retry failed: " + ex.Message); }
+            finally { SetLaunching(false); }
+        }
+
+        async Task ProcessLaunchQueue(List<QueueEntry> entries)
+        {
+            using (var cancellation = new CancellationTokenSource())
+            {
+                launchCts = cancellation;
+                queuePaused = false;
+                CancellationToken token = cancellation.Token;
+                int delay = Math.Max(0, Store.Settings.LaunchDelaySec);
+                RefreshQueue(null);
+                try
+                {
+                    foreach (QueueEntry entry in entries)
+                    {
+                        while (queuePaused) await Task.Delay(250, token);
+                        token.ThrowIfCancellationRequested();
+                        if (Launcher.RobloxUpdating())
+                        {
+                            RefreshQueue("Waiting for Roblox update");
+                            for (int w = 0; w < 720 && Launcher.RobloxUpdating(); w++)
+                                await Task.Delay(500, token);
+                        }
+                        token.ThrowIfCancellationRequested();
+                        while (queuePaused) await Task.Delay(250, token);
+                        token.ThrowIfCancellationRequested();
+                        entry.State = "Starting";
+                        RefreshQueue(null);
+                        try
+                        {
+                            Account account = entry.Account;
+                            LaunchSpec destination = entry.Destination.Copy();
+                            Launcher.BreakerClear(account);
+                            bool resolved = destination.Kind != "Private" || !string.IsNullOrEmpty(destination.LinkCode) ||
+                                string.IsNullOrEmpty(destination.ShareCode) || await ResolveSavedShare(account, destination);
+                            entry.State = resolved && await Launcher.LaunchAsync(account, destination, AddLog) ? "Running" : "Failed";
+                        }
+                        catch (Exception ex)
+                        {
+                            entry.State = "Failed";
+                            Log.Error("Queue account launch", ex);
+                            AddLog("Launch failed for " + AppState.Name(entry.Account) + ": " + ex.Message);
+                        }
+                        RefreshQueue(queuePaused ? "Paused by you" : null);
+                        UpdateStatusCells();
+                        if (entry != entries[entries.Count - 1]) await Task.Delay(delay * 1000, token);
+                    }
+                }
+                catch (OperationCanceledException) { if (!token.IsCancellationRequested) throw; }
+                finally
+                {
+                    foreach (QueueEntry entry in entries.Where(e => e.State == "Queued")) entry.State = "Cancelled";
+                    launchCts = null;
+                    queuePaused = false;
+                    RefreshQueue(null);
+                }
+            }
+        }
+    }
+}

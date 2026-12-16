@@ -150,7 +150,7 @@ namespace RobloxMultiHub
             root = new TableLayoutPanel();
             root.Dock = DockStyle.Fill;
             root.ColumnCount = 1;
-            root.RowCount = 2;
+            root.RowCount = 3;
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
@@ -270,6 +270,8 @@ namespace RobloxMultiHub
             body.Padding = new Padding(0, 10, 10, 10);   // gap to the top bar; outer spacing comes from root.Padding
             body.Margin = Padding.Empty;
             root.Controls.Add(body, 0, 1);
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
+            BuildQueueBar();
 
             BuildSidebar(body);
 
