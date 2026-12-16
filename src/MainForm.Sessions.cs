@@ -12,6 +12,9 @@ namespace RobloxMultiHub
         ComboBox sessionGroups;
         CheckBox sessionCompact;
         Label sessionDetail;
+        Label sessionDetailTitle;
+        Panel sessionDetailPanel;
+        bool sessionDetailsHidden;
         Button attentionButton;
         bool attentionOnly;
         readonly System.Collections.Generic.Dictionary<string, LaunchSpec> exitedSessions =
@@ -56,9 +59,7 @@ namespace RobloxMultiHub
             footer.Controls.Add(Ui.Btn("Stop", 65, delegate { WithSession(StopAccount); }, ""));
             footer.Controls.Add(Ui.Btn("Resolve", 74, delegate { WithSession(ResolveSessionIssue); }, ""));
             footer.Controls.Add(Ui.Btn("Peek", 62, delegate { WithSession(PeekSession); }, ""));
-            sessionDetail = Ui.Lbl("", "muted");
-            sessionDetail.Margin = new Padding(8, 8, 0, 0);
-            footer.Controls.Add(sessionDetail);
+
 
             sessionRows = new ListView
             {
@@ -78,7 +79,24 @@ namespace RobloxMultiHub
             sessionRows.SelectedIndexChanged += delegate { UpdateSessionDetail(); };
             sessionRows.DoubleClick += delegate { WithSession(FocusSession); };
             BuildSessionWindowMenu();
+            footer.Controls.Add(Ui.Btn("Details", 72, delegate
+            {
+                sessionDetailsHidden = !sessionDetailsHidden;
+                sessionDetailPanel.Visible = !sessionDetailsHidden;
+            }, ""));
+            sessionDetailPanel = new Panel { Dock = DockStyle.Right, Width = 230, Padding = new Padding(12), Tag = "inset",
+                Visible = !sessionDetailsHidden };
+            sessionDetailTitle = Ui.Lbl("Session details", "cardname");
+            sessionDetailTitle.Dock = DockStyle.Top;
+            sessionDetailTitle.Height = 27;
+            sessionDetailTitle.AutoSize = false;
+            sessionDetail = Ui.Lbl("Select an account to see details.", "muted");
+            sessionDetail.AutoSize = false;
+            sessionDetail.Dock = DockStyle.Fill;
+            sessionDetailPanel.Controls.Add(sessionDetail);
+            sessionDetailPanel.Controls.Add(sessionDetailTitle);
             page.Controls.Add(sessionRows);
+            page.Controls.Add(sessionDetailPanel);
             page.Controls.Add(footer);
             page.Controls.Add(top);
             BuildWorkspaceBar(page);
@@ -200,10 +218,16 @@ namespace RobloxMultiHub
 
         void UpdateSessionDetail()
         {
-            sessionDetail.Text = "";
+            sessionDetailTitle.Text = "Session details";
+            sessionDetail.Text = "Select an account to see details.";
             WithSession(delegate(Account account)
             {
+                sessionDetailTitle.Text = AppState.Name(account);
                 Instance instance = SessionInstance(account);
+                QueueEntry entry = batch.LastOrDefault(e => e.Account.Id == account.Id);
+                LaunchSpec target = instance != null ? instance.Spec : entry != null ? entry.Destination : SavedSpec(account);
+                sessionDetail.Text = (target == null ? "No game selected" : target.Describe()) + Environment.NewLine +
+                    (SessionIssue(account) ?? (entry == null ? (instance == null ? "Stopped" : "Running") : entry.State));
                 UsageSample usage;
                 if (instance != null && UsageMonitor.Samples.TryGetValue(instance.Pid, out usage))
                 {
@@ -217,8 +241,11 @@ namespace RobloxMultiHub
                             change >= 128 && history.Skip(10).Take(5).Average() > history.Take(5).Average() + 30)
                             trend += " (rising)";
                     }
-                    sessionDetail.Text = "Resident " + (usage.Ram / 1048576) + " MB  |  Private " +
-                        (usage.PrivateBytes / 1048576) + " MB  |  GPU " + usage.Gpu.ToString("0.0") + "%" + trend;
+                    sessionDetail.Text += Environment.NewLine + Environment.NewLine +
+                        "Resident RAM    " + (usage.Ram / 1048576) + " MB" + Environment.NewLine +
+                        "Private memory  " + (usage.PrivateBytes / 1048576) + " MB" + Environment.NewLine +
+                        "CPU             " + usage.Cpu.ToString("0.0") + "%" + Environment.NewLine +
+                        "GPU             " + usage.Gpu.ToString("0.0") + "%" + Environment.NewLine + trend;
                 }
             });
         }
