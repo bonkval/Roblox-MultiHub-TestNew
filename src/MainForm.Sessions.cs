@@ -53,6 +53,7 @@ namespace RobloxMultiHub
             footer.Controls.Add(Ui.Btn("Park group", 90, delegate { ParkGroup(); }, ""));
             footer.Controls.Add(Ui.Btn("Stop", 65, delegate { WithSession(StopAccount); }, ""));
             footer.Controls.Add(Ui.Btn("Resolve", 74, delegate { WithSession(ResolveSessionIssue); }, ""));
+            footer.Controls.Add(Ui.Btn("Peek", 62, delegate { WithSession(PeekSession); }, ""));
             sessionDetail = Ui.Lbl("", "muted");
             sessionDetail.Margin = new Padding(8, 8, 0, 0);
             footer.Controls.Add(sessionDetail);
