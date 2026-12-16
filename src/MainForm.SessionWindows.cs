@@ -52,6 +52,63 @@ namespace RobloxMultiHub
                 Native.SWP_NOACTIVATE | Native.SWP_NOZORDER | Native.SWP_NOSENDCHANGING);
         }
 
+        readonly Dictionary<string, LaunchSpec> closedSessions = new Dictionary<string, LaunchSpec>();
+
+        void CloseForLater(Account account)
+        {
+            Instance instance = SessionInstance(account);
+            if (instance == null || instance.Spec == null) return;
+            if (MessageBox.Show(this, "Close " + AppState.Name(account) + " and leave its Roblox session? You can try to rejoin later.",
+                "Close for later", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            closedSessions[account.Id] = instance.Spec.Copy();
+            StopAccount(account);
+            RefreshSessions();
+        }
+
+        async void RejoinClosed(Account account)
+        {
+            if (launching || SessionInstance(account) != null) return;
+            LaunchSpec destination;
+            if (!closedSessions.TryGetValue(account.Id, out destination)) return;
+            SetLaunching(true);
+            try
+            {
+                await RunLaunch(new List<Account> { account }, destination, false);
+                if (SessionInstance(account) != null) closedSessions.Remove(account.Id);
+                RefreshSessions();
+            }
+            catch (Exception ex) { Log.Error("Rejoin session", ex); AddLog("Could not rejoin the saved destination."); }
+            finally { SetLaunching(false); }
+        }
+
+        void BuildSessionWindowMenu()
+        {
+            var menu = new ContextMenuStrip();
+            ToolStripMenuItem close = (ToolStripMenuItem)Ui.Item("Close for later", delegate { WithSession(CloseForLater); });
+            ToolStripMenuItem rejoin = (ToolStripMenuItem)Ui.Item("Rejoin saved destination", delegate { WithSession(RejoinClosed); });
+            menu.Items.Add(close);
+            menu.Items.Add(rejoin);
+            menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
+            {
+                close.Enabled = rejoin.Enabled = false;
+                WithSession(delegate(Account account)
+                {
+                    bool running = SessionInstance(account) != null;
+                    close.Enabled = running;
+                    rejoin.Enabled = !running && closedSessions.ContainsKey(account.Id);
+                });
+                e.Cancel = !close.Enabled && !rejoin.Enabled;
+            };
+            sessionRows.ContextMenuStrip = menu;
+            sessionRows.Disposed += delegate { menu.Dispose(); };
+            sessionRows.MouseDown += delegate(object sender, MouseEventArgs e)
+            {
+                if (e.Button != MouseButtons.Right) return;
+                ListViewItem row = sessionRows.GetItemAt(e.X, e.Y);
+                if (row != null) row.Selected = true;
+            };
+        }
+
         void PeekSession(Account account)
         {
             Instance instance = SessionInstance(account);

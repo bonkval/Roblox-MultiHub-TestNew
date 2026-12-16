@@ -71,6 +71,7 @@ namespace RobloxMultiHub
             sessionRows.Columns.Add("RAM", 75);
             sessionRows.SelectedIndexChanged += delegate { UpdateSessionDetail(); };
             sessionRows.DoubleClick += delegate { WithSession(FocusSession); };
+            BuildSessionWindowMenu();
             page.Controls.Add(sessionRows);
             page.Controls.Add(footer);
             page.Controls.Add(top);
@@ -115,7 +116,7 @@ namespace RobloxMultiHub
                     string issue = SessionIssue(account);
                     string state = instance != null ? (IsSessionParked(instance) ? "Parked" : "Running") :
                         issue != null ? issue :
-                        entry != null && entry.State != "Running" ? entry.State : "Stopped";
+                        entry != null && entry.State != "Running" ? entry.State : closedSessions.ContainsKey(account.Id) ? "Closed for later" : "Stopped";
                     UsageSample usage = null;
                     if (instance != null) UsageMonitor.Samples.TryGetValue(instance.Pid, out usage);
                     string[] values = { AppState.Name(account), target == null ? "" : target.Describe(), state,
