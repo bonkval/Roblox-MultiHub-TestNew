@@ -8,7 +8,7 @@ namespace RobloxMultiHub
     {
         public static bool Dark = true;
         public static Color Bg, Panel, Panel2, Border, Text, Muted, Sel;
-        public static Color Accent = Color.FromArgb(99, 102, 241);
+        public static Color Accent = Color.FromArgb(82, 51, 122);
         public static Color Good = Color.FromArgb(52, 168, 100);
         public static Color Bad = Color.FromArgb(226, 70, 70);
         public static Color Warn = Color.FromArgb(235, 160, 30);
@@ -30,13 +30,13 @@ namespace RobloxMultiHub
             Dark = dark;
             if (dark)
             {
-                Bg = Color.FromArgb(21, 23, 28);
-                Panel = Color.FromArgb(30, 33, 40);
-                Panel2 = Color.FromArgb(40, 44, 53);
-                Border = Color.FromArgb(60, 65, 78);
+                Bg = Color.FromArgb(16, 16, 21);
+                Panel = Color.FromArgb(25, 25, 31);
+                Panel2 = Color.FromArgb(33, 32, 42);
+                Border = Color.FromArgb(43, 42, 51);
                 Text = Color.FromArgb(232, 235, 240);
                 Muted = Color.FromArgb(146, 153, 168);
-                Sel = Color.FromArgb(54, 62, 98);
+                Sel = Color.FromArgb(55, 38, 77);
             }
             else
             {
