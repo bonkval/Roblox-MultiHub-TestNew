@@ -999,6 +999,7 @@ namespace RobloxMultiHub
                 }
                 Store.SaveSettings();
                 Store.SaveAccounts();
+                RememberWorkspace();
                 UnregisterHotkeys();
                 DiscordRpc.Stop();
                 DiscordBot.CommandRunner = null;

@@ -75,6 +75,8 @@ namespace RobloxMultiHub
             page.Controls.Add(sessionRows);
             page.Controls.Add(footer);
             page.Controls.Add(top);
+            BuildWorkspaceBar(page);
+            RefreshWorkspaceBar();
             RefreshSessionGroups();
         }
 

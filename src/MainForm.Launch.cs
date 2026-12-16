@@ -505,6 +505,7 @@ namespace RobloxMultiHub
             foreach (long place in ready.Select(e => e.Destination.PlaceId).Where(p => p > 0).Distinct()) AddRecent(place);
             await ProcessLaunchQueue(ready);
             int started = batch.Count(entry => entry.State == "Running");
+            if (started > 0) RememberWorkspace();
             bool cancelled = batch.Any(entry => entry.State == "Cancelled");
             AddLog(cancelled ? "Launch cancelled." : "Launch sequence finished.");
             if (!cancelled && Store.Settings.WebhookBatch)

@@ -161,6 +161,7 @@ namespace RobloxMultiHub
         public List<PinnedRect> Pinned = new List<PinnedRect>();
         public LayoutSettings Layout = new LayoutSettings();
         public List<Preset> Presets = new List<Preset>();
+        public Preset LastWorkspace;
         public string StartupPreset = "";           // name of the preset that runs when the app starts, "" = none
         public bool PresetExactServers = false;     // presets rejoin the saved Job ID instead of any server of that game
         public MacroSettings Macro = new MacroSettings();
