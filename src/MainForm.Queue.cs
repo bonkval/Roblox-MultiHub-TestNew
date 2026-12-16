@@ -17,6 +17,7 @@ namespace RobloxMultiHub
             public string State = "Queued";
             public bool Stalled;
             public bool IncludeByDefault = true;
+            public string Failure;
         }
 
         readonly List<QueueEntry> batch = new List<QueueEntry>();
@@ -140,6 +141,8 @@ namespace RobloxMultiHub
                         }
                         entry.Stalled = false;
                         entry.State = "Starting";
+                        entry.Failure = null;
+                        RecordSessionEvent(entry.Account, "Starting");
                         SaveRecovery();
                         RefreshQueue(null);
                         try
@@ -149,10 +152,20 @@ namespace RobloxMultiHub
                             Launcher.BreakerClear(account);
                             bool resolved = destination.Kind != "Private" || !string.IsNullOrEmpty(destination.LinkCode) ||
                                 string.IsNullOrEmpty(destination.ShareCode) || await ResolveSavedShare(account, destination);
-                            if (!resolved) entry.State = "Failed";
+                            if (!resolved)
+                            {
+                                entry.State = "Failed";
+                                entry.Failure = "Could not resolve the private server. Check access or update the invite.";
+                            }
                             else
                             {
-                                Task<bool> launch = Launcher.LaunchAsync(account, destination, AddLog);
+                                Task<bool> launch = Launcher.LaunchAsync(account, destination, line =>
+                                {
+                                    AddLog(line);
+                                    if (line.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                        line.IndexOf("not launched", StringComparison.OrdinalIgnoreCase) >= 0)
+                                        entry.Failure = line;
+                                });
                                 if (await Task.WhenAny(launch, Task.Delay(25000)) != launch && !launch.IsCompleted)
                                 {
                                     entry.Stalled = true;
@@ -165,11 +178,15 @@ namespace RobloxMultiHub
                         catch (Exception ex)
                         {
                             entry.State = "Failed";
+                            entry.Failure = ex.Message;
                             Log.Error("Queue account launch", ex);
                             AddLog("Launch failed for " + AppState.Name(entry.Account) + ": " + ex.Message);
                         }
                         entry.Stalled = false;
                         RefreshQueue(queuePaused ? "Paused by you" : null);
+                        if (entry.State == "Failed" && string.IsNullOrEmpty(entry.Failure))
+                            entry.Failure = "Roblox did not confirm a running client. Check the destination or retry.";
+                        RecordSessionEvent(entry.Account, entry.State == "Failed" ? entry.Failure : entry.State);
                         SaveRecovery();
                         UpdateStatusCells();
                         if (entry != entries[entries.Count - 1]) await Task.Delay(delay * 1000, token);
@@ -178,7 +195,8 @@ namespace RobloxMultiHub
                 catch (OperationCanceledException) { if (!token.IsCancellationRequested) throw; }
                 finally
                 {
-                    foreach (QueueEntry entry in entries.Where(e => e.State == "Queued")) entry.State = "Cancelled";
+                    if (!preservingRecoveryOnExit)
+                        foreach (QueueEntry entry in entries.Where(e => e.State == "Queued")) entry.State = "Cancelled";
                     launchCts = null;
                     SaveRecovery();
                     queuePaused = false;

@@ -73,8 +73,7 @@ namespace RobloxMultiHub
                 List<QueueEntry> ready = review ? ReviewLaunch(pending) :
                     pending.Where(entry => ReviewIssue(entry.Account, entry.Destination) == null).ToList();
                 if (ready.Count == 0) { AddLog("No workspace accounts are ready to launch."); return; }
-                batch.Clear();
-                batch.AddRange(ready);
+                ReplaceLaunchEntries(ready);
                 await ProcessLaunchQueue(ready);
                 if (!ready.Any(entry => entry.State == "Cancelled"))
                 {

@@ -15,6 +15,7 @@ namespace RobloxMultiHub
         Label sessionDetailTitle;
         Panel sessionDetailPanel;
         bool sessionDetailsHidden;
+        Button sessionResolve;
         Button attentionButton;
         bool attentionOnly;
         readonly System.Collections.Generic.Dictionary<string, LaunchSpec> exitedSessions =
@@ -57,7 +58,9 @@ namespace RobloxMultiHub
             footer.Controls.Add(Ui.Btn("Park", 62, delegate { WithSession(ParkSession); }, ""));
             footer.Controls.Add(Ui.Btn("Park group", 90, delegate { ParkGroup(); }, ""));
             footer.Controls.Add(Ui.Btn("Stop", 65, delegate { WithSession(StopAccount); }, ""));
-            footer.Controls.Add(Ui.Btn("Resolve", 74, delegate { WithSession(ResolveSessionIssue); }, ""));
+            sessionResolve = Ui.Btn("Resolve", 103, delegate { WithSession(ResolveSessionIssue); }, "");
+            footer.Controls.Add(sessionResolve);
+            footer.Controls.Add(Ui.Btn("Another server", 110, delegate { WithSession(JoinAnotherServer); }, ""));
             footer.Controls.Add(Ui.Btn("Peek", 62, delegate { WithSession(PeekSession); }, ""));
 
 
@@ -218,11 +221,15 @@ namespace RobloxMultiHub
 
         void UpdateSessionDetail()
         {
+            sessionResolve.Text = "Resolve";
             sessionDetailTitle.Text = "Session details";
             sessionDetail.Text = "Select an account to see details.";
             WithSession(delegate(Account account)
             {
                 sessionDetailTitle.Text = AppState.Name(account);
+                string issue = SessionIssue(account);
+                sessionResolve.Text = issue == "Sign in again" ? "Sign in again" :
+                    issue == "Left game" ? "Restart client" : issue == "Launch failed" || issue == "Client exited" ? "Retry" : "Resolve";
                 Instance instance = SessionInstance(account);
                 QueueEntry entry = batch.LastOrDefault(e => e.Account.Id == account.Id);
                 LaunchSpec target = instance != null ? instance.Spec : entry != null ? entry.Destination : SavedSpec(account);
@@ -247,6 +254,10 @@ namespace RobloxMultiHub
                         "CPU             " + usage.Cpu.ToString("0.0") + "%" + Environment.NewLine +
                         "GPU             " + usage.Gpu.ToString("0.0") + "%" + Environment.NewLine + trend;
                 }
+                System.Collections.Generic.Queue<string> recentEvents;
+                if (sessionEvents.TryGetValue(account.Id, out recentEvents))
+                    sessionDetail.Text += Environment.NewLine + Environment.NewLine + "Recent activity" +
+                        Environment.NewLine + string.Join(Environment.NewLine, recentEvents.Reverse().ToArray());
             });
         }
 
@@ -272,6 +283,7 @@ namespace RobloxMultiHub
                 else if (instance.Spec != null && !exitedSessions.ContainsKey(instance.Account.Id))
                 {
                     exitedSessions.Add(instance.Account.Id, instance.Spec.Copy());
+                    RecordSessionEvent(instance.Account, "Client exited");
                     SendSessionAlert(instance.Account, "the Roblox client exited");
                 }
             }

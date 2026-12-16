@@ -58,8 +58,8 @@ namespace RobloxMultiHub
                 ramFloor += 256 * mb;
                 commitFloor += 256 * mb;
             }
-            if (status.ullAvailPhys < ramFloor) return "Waiting for available RAM";
-            if (status.ullTotalPageFile > 0 && status.ullAvailPageFile < commitFloor) return "Waiting for commit headroom";
+            if (status.ullAvailPhys < ramFloor) return "RAM " + (status.ullAvailPhys / mb) + "/" + (ramFloor / mb) + " MB";
+            if (status.ullTotalPageFile > 0 && status.ullAvailPageFile < commitFloor) return "Commit " + (status.ullAvailPageFile / mb) + "/" + (commitFloor / mb) + " MB";
             return null;
         }
 

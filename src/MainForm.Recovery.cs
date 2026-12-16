@@ -10,6 +10,15 @@ namespace RobloxMultiHub
     {
         Button reviewRecovery;
         bool recoveryLoaded;
+        bool preservingRecoveryOnExit;
+
+        void ReplaceLaunchEntries(IEnumerable<QueueEntry> next)
+        {
+            var ids = new HashSet<string>(next.Select(entry => entry.Account.Id));
+            batch.RemoveAll(entry => ids.Contains(entry.Account.Id) ||
+                (entry.State != "Recoverable" && entry.State != "Failed"));
+            batch.AddRange(next);
+        }
 
         void LoadRecovery()
         {

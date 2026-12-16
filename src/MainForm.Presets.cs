@@ -425,8 +425,7 @@ namespace RobloxMultiHub
                 }
                 if (ready.Count > 0)
                 {
-                    batch.Clear();
-                    batch.AddRange(ready);
+                    ReplaceLaunchEntries(ready);
                     await ProcessLaunchQueue(ready);
                 }
 

@@ -1025,6 +1025,8 @@ namespace RobloxMultiHub
 
                 // A separately opened Roblox client may belong to another launcher.
                 // Shut down only instances owned by this hub before releasing its lock.
+                preservingRecoveryOnExit = true;
+                SaveRecovery();
                 StopLaunch();
                 foreach (Instance instance in Launcher.Instances.ToList())
                 {

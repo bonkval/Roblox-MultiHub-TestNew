@@ -499,15 +499,14 @@ namespace RobloxMultiHub
             }
             List<QueueEntry> ready = ReviewLaunch(candidates);
             if (ready.Count == 0) return;
-            batch.Clear();
-            batch.AddRange(ready);
+            ReplaceLaunchEntries(ready);
             string description = spec == null ? "reviewed destinations" : spec.Describe();
             AddLog("Launching " + ready.Count + " account(s): " + description);
             foreach (long place in ready.Select(e => e.Destination.PlaceId).Where(p => p > 0).Distinct()) AddRecent(place);
             await ProcessLaunchQueue(ready);
-            int started = batch.Count(entry => entry.State == "Running");
+            int started = ready.Count(entry => entry.State == "Running");
             if (started > 0) RememberWorkspace();
-            bool cancelled = batch.Any(entry => entry.State == "Cancelled");
+            bool cancelled = ready.Any(entry => entry.State == "Cancelled");
             AddLog(cancelled ? "Launch cancelled." : "Launch sequence finished.");
             if (!cancelled && Store.Settings.WebhookBatch)
                 Webhook.Send("Launch finished", "Started " + started + " of " + ready.Count + " account(s): " + description, Webhook.Green);
