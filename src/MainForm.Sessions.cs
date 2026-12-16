@@ -46,6 +46,7 @@ namespace RobloxMultiHub
                 RefreshSessions();
             }, "");
             top.Controls.Add(attentionButton);
+            top.Controls.Add(Ui.Btn("Compare RAM", 112, delegate { WithSession(CompareSessionMemory); }, ""));
             top.Controls.Add(Ui.Btn("Tiny tiles", 82, delegate { TileVisibleSessions(); }, ""));
             top.Controls.Add(Ui.Btn("Undo layout", 96, delegate { UndoLayout(); }, ""));
             sessionSearch.TextChanged += delegate { RefreshSessions(); };

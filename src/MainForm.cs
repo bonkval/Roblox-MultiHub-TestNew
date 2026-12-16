@@ -806,6 +806,7 @@ namespace RobloxMultiHub
                 if (tickN % 2 == 0)
                 {
                     UsageMonitor.Update();
+                    SampleLaunchPeaks();
                     WebhookStatus.Tick();
                     WebhookShots.Tick();
                     TrackSessionExits();
