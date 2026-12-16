@@ -96,6 +96,14 @@ namespace RobloxMultiHub
         public bool WriteUnlisted = false;  // also write custom flags that are not on Roblox's allowlist
     }
 
+    public sealed class SessionRecoveryRecord
+    {
+        public string AccountId;
+        public LaunchSpec Destination;
+        public string State;
+        public int[] Rectangle;
+    }
+
     public class GamePerformanceProfile
     {
         public long PlaceId;
@@ -179,6 +187,8 @@ namespace RobloxMultiHub
         public LayoutSettings Layout = new LayoutSettings();
         public List<Preset> Presets = new List<Preset>();
         public Preset LastWorkspace;
+        public List<SessionRecoveryRecord> RecoveryQueue = new List<SessionRecoveryRecord>();
+        public List<SessionRecoveryRecord> ClosedForLater = new List<SessionRecoveryRecord>();
         public string StartupPreset = "";           // name of the preset that runs when the app starts, "" = none
         public bool PresetExactServers = false;     // presets rejoin the saved Job ID instead of any server of that game
         public MacroSettings Macro = new MacroSettings();

@@ -42,6 +42,9 @@ namespace RobloxMultiHub
             bar.Controls.Add(queuePause);
             bar.Controls.Add(queueCancel);
             bar.Controls.Add(queueRetry);
+            reviewRecovery = Ui.Btn("Review & resume", 134, delegate { ReviewAndResumeRecovery(); }, "primary");
+            bar.Controls.Add(reviewRecovery);
+            LoadRecovery();
             root.Controls.Add(bar, 0, 2);
             RefreshQueue(null);
         }
@@ -82,6 +85,8 @@ namespace RobloxMultiHub
             queuePause.Enabled = launchCts != null && pending > 0;
             queueCancel.Enabled = queuePause.Enabled && !launchCts.IsCancellationRequested;
             queueRetry.Enabled = !launching && launchCts == null && failed > 0;
+            reviewRecovery.Visible = batch.Any(entry => entry.State == "Recoverable");
+            reviewRecovery.Enabled = !launching;
             RefreshQueueDetails();
         }
 
@@ -102,6 +107,7 @@ namespace RobloxMultiHub
             using (var cancellation = new CancellationTokenSource())
             {
                 launchCts = cancellation;
+                SaveRecovery();
                 queuePaused = false;
                 CancellationToken token = cancellation.Token;
                 int delay = Math.Max(0, Store.Settings.LaunchDelaySec);
@@ -134,6 +140,7 @@ namespace RobloxMultiHub
                         }
                         entry.Stalled = false;
                         entry.State = "Starting";
+                        SaveRecovery();
                         RefreshQueue(null);
                         try
                         {
@@ -163,6 +170,7 @@ namespace RobloxMultiHub
                         }
                         entry.Stalled = false;
                         RefreshQueue(queuePaused ? "Paused by you" : null);
+                        SaveRecovery();
                         UpdateStatusCells();
                         if (entry != entries[entries.Count - 1]) await Task.Delay(delay * 1000, token);
                     }
@@ -172,6 +180,7 @@ namespace RobloxMultiHub
                 {
                     foreach (QueueEntry entry in entries.Where(e => e.State == "Queued")) entry.State = "Cancelled";
                     launchCts = null;
+                    SaveRecovery();
                     queuePaused = false;
                     RefreshQueue(null);
                 }

@@ -84,6 +84,7 @@ namespace RobloxMultiHub
                 }
             }
             closedSessions[account.Id] = session;
+            SaveRecovery();
         }
 
         void RestartSession(Account account)
@@ -116,6 +117,7 @@ namespace RobloxMultiHub
                             SetSessionRectangle(window.Hwnd, FitSavedRectangle(session.Placement.Value, WindowLayout.GetMonitors()));
                     }
                     closedSessions.Remove(account.Id);
+                    SaveRecovery();
                 }
                 RefreshSessions();
             }
