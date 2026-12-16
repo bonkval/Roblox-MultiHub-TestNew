@@ -8,7 +8,7 @@
 #define AppExe "RobloxMultiHub.exe"
 
 [Setup]
-AppId={{B6B6F3A2-7C2E-4C2B-9F1A-ROBLOXMULTIHUB}}
+AppId={{C4DA80D7-1D2D-4C5A-B1F3-C40B0C9230B8}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=ValMultiRBX

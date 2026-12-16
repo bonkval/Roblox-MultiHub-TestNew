@@ -1,14 +1,16 @@
-<div align="center">
+# ValMultiRBX
 
-# Roblox MultiHub
+ValMultiRBX is a dark Windows desktop fork of Roblox MultiHub for managing accounts, launch queues, and window layouts.
 
-**Run, manage and launch many Roblox accounts at once — multi-instance, window layouts, performance tweaks and more.**
+1. Run `Build.bat` to build the current checkout.
+2. Open `RobloxMultiHub.exe` to start ValMultiRBX.
+3. If prompted, choose whether to copy your existing MultiHub accounts and layout. ValMultiRBX stores its data in `%APPDATA%\ValMultiRBX`.
 
-[![Download](https://img.shields.io/badge/Download-latest-5865F2?style=for-the-badge)](https://github.com/Roblox-MultiHub/Roblox-MultiHub/raw/main/download/RobloxMultiHub.zip)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/TCrVyjYhHr)
-[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
+Use **Sessions** to search or filter accounts, park clients, and follow the queue. Press **Ctrl+K** to switch accounts. Right-click a session for rejoin, restart, and game performance settings. See [the fork's Releases page](https://github.com/bonkval/Roblox-MultiHub-TestNew/releases) for packaged fork builds.
 
-</div>
+## Upstream documentation
+
+The following is the original Roblox MultiHub documentation. Its downloads and support links refer to the upstream project.
 
 ---
 
