@@ -388,7 +388,6 @@ namespace RobloxMultiHub
         {
             List<Account> all = FilteredAccounts();
             if (all.Count == 0) { AddLog("There are no accounts in the list."); return; }
-            if (all.Count > 3 && MessageBox.Show(this, "Launch all " + all.Count + " listed accounts?", "Launch all", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             StartLaunch(all);
         }
 
@@ -419,7 +418,7 @@ namespace RobloxMultiHub
                     SaveLaunchFields();
                     spec = await BuildSpec(accs[0]);
                 }
-                if (spec != null) await RunLaunch(accs, spec, true);
+                await RunLaunch(accs, spec, true);
             }
             catch (Exception ex) { Log.Error("StartLaunch", ex); AddLog("Launch failed: " + ex.Message); }
             SetLaunching(false);
@@ -491,20 +490,25 @@ namespace RobloxMultiHub
 
         async Task RunLaunch(List<Account> accs, LaunchSpec spec, bool allowSaved)
         {
-            batch.Clear();
+            var candidates = new List<QueueEntry>();
             foreach (Account account in accs)
             {
                 LaunchSpec destination = allowSaved && Store.Settings.UseSavedPerAccount ? ApplySaved(account, spec) : spec;
-                batch.Add(new QueueEntry { Account = account, Destination = destination.Copy() });
+                candidates.Add(new QueueEntry { Account = account, Destination = destination == null ? null : destination.Copy() });
             }
-            AddLog("Launching " + accs.Count + " account(s): " + spec.Describe());
-            if (spec.PlaceId > 0) AddRecent(spec.PlaceId);
-            await ProcessLaunchQueue(batch.ToList());
+            List<QueueEntry> ready = ReviewLaunch(candidates);
+            if (ready.Count == 0) return;
+            batch.Clear();
+            batch.AddRange(ready);
+            string description = spec == null ? "reviewed destinations" : spec.Describe();
+            AddLog("Launching " + ready.Count + " account(s): " + description);
+            foreach (long place in ready.Select(e => e.Destination.PlaceId).Where(p => p > 0).Distinct()) AddRecent(place);
+            await ProcessLaunchQueue(ready);
             int started = batch.Count(entry => entry.State == "Running");
             bool cancelled = batch.Any(entry => entry.State == "Cancelled");
             AddLog(cancelled ? "Launch cancelled." : "Launch sequence finished.");
             if (!cancelled && Store.Settings.WebhookBatch)
-                Webhook.Send("Launch finished", "Started " + started + " of " + accs.Count + " account(s): " + spec.Describe(), Webhook.Green);
+                Webhook.Send("Launch finished", "Started " + started + " of " + ready.Count + " account(s): " + description, Webhook.Green);
         }
 
         // ================= Discord bot: remote control =================
