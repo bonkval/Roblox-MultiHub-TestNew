@@ -12,6 +12,7 @@ namespace RobloxMultiHub
         {
             public WinInfo Window;
             public bool Borderless;
+            public Rectangle VisibleRectangle;
         }
 
         List<LayoutPosition> undoPositions;
@@ -20,7 +21,7 @@ namespace RobloxMultiHub
         {
             using (new DpiScope())
                 undoPositions = WindowLayout.FindRobloxWindows().Where(w => w.HasWindow).Select(w =>
-                    new LayoutPosition { Window = w, Borderless = WindowLayout.IsBorderless(w.Hwnd) }).ToList();
+                    new LayoutPosition { Window = w, Borderless = WindowLayout.IsBorderless(w.Hwnd), VisibleRectangle = WindowLayout.VisibleRect(w.Hwnd) }).ToList();
         }
 
         void UndoLayout()
@@ -43,7 +44,7 @@ namespace RobloxMultiHub
                     if (!current.TryGetValue(saved.Window.Hwnd, out window) || window.Pid != saved.Window.Pid) continue;
                     if (saved.Window.Minimized) { WindowLayout.Minimize(window.Hwnd); continue; }
                     var layout = new LayoutSettings { Borderless = saved.Borderless, AlwaysOnTop = Store.Settings.Layout.AlwaysOnTop };
-                    WindowLayout.Place(window, FitSavedRectangle(saved.Window.Rect, monitors), layout, false);
+                    WindowLayout.Place(window, FitSavedRectangle(saved.VisibleRectangle, monitors), layout, false);
                 }
             }
             RefreshWindowList();

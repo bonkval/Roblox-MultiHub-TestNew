@@ -314,7 +314,9 @@ namespace RobloxMultiHub
                 {
                     exitedSessions.Add(instance.Account.Id, instance.Spec.Copy());
                     RecordSessionEvent(instance.Account, "Client exited");
-                    SendSessionAlert(instance.Account, "the Roblox client exited");
+                    GamePresenceTransition transition;
+                    if (!gamePresence.TryGetValue(instance, out transition) || !transition.LeftGame)
+                        SendSessionAlert(instance.Account, "the Roblox client exited", Store.Settings.GameExitAlerts);
                 }
             }
             foreach (string id in exitedSessions.Keys.Where(i => !Store.Accounts.Any(a => a.Id == i)).ToArray())

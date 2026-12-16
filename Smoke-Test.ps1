@@ -82,6 +82,16 @@ try {
  if (!$task.IsCompleted) { throw 'Cancellation did not release memory gate' }
  $null = $task.GetAwaiter().GetResult()
  if ($entryType.GetField('State').GetValue($entry) -ne 'Cancelled') { throw 'Queue did not mark pending item cancelled' }
+ $entryType.GetField('State').SetValue($entry,'Failed')
+ $null=$formType.GetMethod('SaveRecovery',$flags).Invoke($form,$null)
+ $store::LoadSettings()
+ $formAgain=[Activator]::CreateInstance($formType,[object[]]@($false))
+ try {
+   $restored=$formType.GetField('batch',$flags).GetValue($formAgain)
+   if ($restored.Count -ne 1 -or $restored[0].State -ne 'Recoverable') { throw 'Saved failed launch did not come back for review' }
+   if ($restored[0].Destination.PlaceId -ne 12345) { throw 'Saved launch lost its destination' }
+ } finally { $formAgain.Dispose() }
+ 'PASS: a failed launch survives settings reload and requires review'
  'PASS: startup, filter, navigation, missing login, queue failure, and cancellation during memory pressure'
 } finally {
  $form.Dispose()
