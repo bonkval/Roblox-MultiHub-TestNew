@@ -54,7 +54,12 @@ namespace RobloxMultiHub
                 Ui.Btn("Run", 80, delegate { RunSelectedPreset(); }, "primary"),
                 Ui.Btn("Update", 80, delegate { UpdateSelectedPreset(); }, ""),
                 Ui.Btn("Rename...", 90, delegate { RenameSelectedPreset(); }, ""),
-                Ui.Btn("Details", 80, delegate { ShowPresetDetails(); }, ""),
+                Ui.Btn("Preview", 80, delegate { ShowPresetDetails(); }, ""),
+                Ui.Btn("Layout only", 98, delegate
+                {
+                    Preset selected = SelectedPreset();
+                    if (selected != null) ApplyPresetLayoutOnly(selected);
+                }, ""),
                 Ui.Btn("Delete", 76, delegate { DeleteSelectedPreset(); }, "danger"));
 
             p.Section("Options");
@@ -278,7 +283,62 @@ namespace RobloxMultiHub
         {
             Preset sel = SelectedPreset();
             if (sel == null) { AddLog("Select a preset in the list first."); return; }
-            RunPreset(sel);
+            if (ReviewPreset(sel)) RunPreset(sel);
+        }
+
+        bool ReviewPreset(Preset preset)
+        {
+            string destinations = string.Join(Environment.NewLine, preset.Entries.Select(e =>
+                EntryName(e) + "   " + (e.Spec == null ? "account or Launch page destination" : e.Spec.Describe()) +
+                (e.HasRect ? "   " + e.W + " × " + e.H + " at " + e.X + ", " + e.Y : "")));
+            using (var dialog = new Form { Text = "Review " + preset.Name, ClientSize = new Size(660, 380),
+                StartPosition = FormStartPosition.CenterParent })
+            {
+                var preview = new TextBox { Text = destinations, ReadOnly = true, Multiline = true, Dock = DockStyle.Fill,
+                    ScrollBars = ScrollBars.Both, WordWrap = false, Tag = "log" };
+                var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, FlowDirection = FlowDirection.RightToLeft };
+                var run = Ui.Btn("Run preset", 102, delegate { dialog.DialogResult = DialogResult.OK; }, "primary");
+                var layout = Ui.Btn("Layout only", 102, delegate { dialog.DialogResult = DialogResult.Ignore; }, "");
+                var back = Ui.Btn("Back", 70, delegate { dialog.DialogResult = DialogResult.Cancel; }, "");
+                buttons.Controls.Add(run);
+                buttons.Controls.Add(layout);
+                buttons.Controls.Add(back);
+                dialog.Controls.Add(preview);
+                dialog.Controls.Add(buttons);
+                dialog.CancelButton = back;
+                Theme.Apply(dialog);
+                DialogResult result = dialog.ShowDialog(this);
+                if (result == DialogResult.Ignore) ApplyPresetLayoutOnly(preset);
+                return result == DialogResult.OK;
+            }
+        }
+
+        void ApplyPresetLayoutOnly(Preset preset)
+        {
+            LayoutSettings original = Store.Settings.Layout;
+            try
+            {
+                if (preset.Settings != null && preset.Settings.Layout != null)
+                    Store.Settings.Layout = Json.From<LayoutSettings>(Json.To(preset.Settings.Layout));
+                PlacePresetWindows(preset);
+            }
+            finally { Store.Settings.Layout = original; }
+        }
+
+        static Rectangle FitSavedRectangle(Rectangle saved, List<MonitorDesc> monitors)
+        {
+            MonitorDesc best = monitors.OrderByDescending(m =>
+            {
+                Rectangle intersection = Rectangle.Intersect(m.Work, saved);
+                return (long)intersection.Width * intersection.Height;
+            }).ThenByDescending(m => m.Primary).FirstOrDefault();
+            if (best == null) return saved;
+            Rectangle work = best.Work;
+            int width = Math.Min(Math.Max(1, saved.Width), work.Width);
+            int height = Math.Min(Math.Max(1, saved.Height), work.Height);
+            int x = Math.Max(work.Left, Math.Min(work.Right - width, saved.Left));
+            int y = Math.Max(work.Top, Math.Min(work.Bottom - height, saved.Top));
+            return new Rectangle(x, y, width, height);
         }
 
         async void RunStartupPreset()
@@ -462,8 +522,7 @@ namespace RobloxMultiHub
             {
                 WinRow r = RowFor(e);
                 if (r == null) continue;
-                Rectangle rect = new Rectangle(e.X, e.Y, e.W, e.H);
-                if (e.HasRect && mons.Any(m => m.Bounds.IntersectsWith(rect))) exact.Add(new KeyValuePair<WinRow, PresetEntry>(r, e));
+                if (e.HasRect && e.W > 0 && e.H > 0) exact.Add(new KeyValuePair<WinRow, PresetEntry>(r, e));
                 else if (!e.Minimized && e.Include) needGrid = true;
             }
             if (needGrid) ArrangeNow();                     // accounts without a saved position use the grid
@@ -475,7 +534,7 @@ namespace RobloxMultiHub
                 {
                     LayoutSettings one = Json.From<LayoutSettings>(Json.To(L));
                     one.Borderless = kv.Value.Borderless;
-                    WindowLayout.Place(kv.Key.Info, new Rectangle(kv.Value.X, kv.Value.Y, kv.Value.W, kv.Value.H), one, true);
+                    WindowLayout.Place(kv.Key.Info, FitSavedRectangle(new Rectangle(kv.Value.X, kv.Value.Y, kv.Value.W, kv.Value.H), mons), one, true);
                 }
                 foreach (PresetEntry e in pr.Entries)
                 {
