@@ -211,6 +211,7 @@ namespace RobloxMultiHub
         // Run lighter while minimized to the taskbar: lower this app's own process priority and skip
         // the purely-visual work (the watcher, webhook and screenshots keep running).
         public bool SessionAlerts;
+        public bool GameExitAlerts = true;
         public List<string> BackgroundSessionIds = new List<string>();
         public List<GamePerformanceProfile> GameProfiles = new List<GamePerformanceProfile>();
         public bool BackgroundLight = true;

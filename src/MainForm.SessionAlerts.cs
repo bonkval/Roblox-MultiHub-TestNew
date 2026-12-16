@@ -9,9 +9,9 @@ namespace RobloxMultiHub
         NotifyIcon sessionAlerts;
         Account alertAccount;
 
-        void SendSessionAlert(Account account, string message)
+        void SendSessionAlert(Account account, string message, bool gameExit = false)
         {
-            if (!Store.Settings.SessionAlerts || IsDisposed || Disposing) return;
+            if (!(gameExit ? Store.Settings.GameExitAlerts : Store.Settings.SessionAlerts) || IsDisposed || Disposing) return;
             if (sessionAlerts == null)
             {
                 sessionAlerts = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "ValMultiRBX" };

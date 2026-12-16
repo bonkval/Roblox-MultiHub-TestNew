@@ -313,6 +313,17 @@ namespace RobloxMultiHub
             };
             p.Opt("Desktop notifications", "Click an alert to open the account in Sessions.", alerts);
 
+            CheckBox departureAlerts = Ui.Chk("Notify when a tracked account leaves a game", S.GameExitAlerts, null);
+            departureAlerts.CheckedChanged += delegate
+            {
+                S.GameExitAlerts = departureAlerts.Checked;
+                if (!departureAlerts.Checked) gamePresence.Clear();
+                Store.SaveSettings();
+            };
+            p.Opt("Game departure notifications",
+                "Alerts after Roblox presence repeatedly shows an account has left a game. The reason may be an idle kick, disconnect, other error, or a leave inside Roblox. The alert does not send input or take focus.",
+                departureAlerts);
+
             p.Section("Updates");
             chkCheckUpdates = Ui.Chk("Check for a new version when MultiHub starts", S.CheckUpdates, null);
             p.Opt("Notifies about updates; never downloads.",

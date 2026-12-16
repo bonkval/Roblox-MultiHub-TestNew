@@ -171,7 +171,7 @@ namespace RobloxMultiHub
                     QueueEntry entry = batch.LastOrDefault(e => e.Account.Id == account.Id);
                     LaunchSpec target = instance != null ? instance.Spec : entry != null ? entry.Destination : SavedSpec(account);
                     string issue = SessionIssue(account);
-                    string state = instance != null ? (IsSessionParked(instance) ? "Parked" : "Running") :
+                    string state = instance != null ? (issue ?? (IsSessionParked(instance) ? "Parked" : "Running")) :
                         issue != null ? issue :
                         entry != null && entry.State != "Running" ? entry.State : closedSessions.ContainsKey(account.Id) ? "Closed for later" : "Stopped";
                     UsageSample usage = null;
@@ -258,6 +258,7 @@ namespace RobloxMultiHub
             if (batch.Any(e => e.Account.Id == account.Id && e.State == "Starting" && e.Stalled)) return "Launch stalled";
             if (batch.Any(e => e.Account.Id == account.Id && e.State == "Failed")) return "Launch failed";
             if (exitedSessions.ContainsKey(account.Id)) return "Client exited";
+            if (LeftTrackedGame(account)) return "Left game";
             return null;
         }
 
@@ -284,6 +285,7 @@ namespace RobloxMultiHub
             if (issue == "Sign in again") { AddByBrowser(); return; }
             if (issue == "Locked") { AddLog("Check " + AppState.Name(account) + " on Roblox before signing in again."); return; }
             if (launching || issue == null) return;
+            if (issue == "Left game") { RestartSession(account); return; }
             QueueEntry entry = batch.LastOrDefault(e => e.Account.Id == account.Id && e.State == "Failed");
             LaunchSpec destination;
             if (entry != null) destination = entry.Destination;

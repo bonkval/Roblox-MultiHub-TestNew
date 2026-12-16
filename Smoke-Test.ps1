@@ -106,3 +106,18 @@ if (($copiedBytes -join ',') -ne ($fixture -join ',') -or ($originalBytes -join 
  throw 'Legacy account data was altered'
 }
 'PASS: legacy import preserves account bytes and isolates startup settings'
+
+$transitionType = $assembly.GetType('RobloxMultiHub.GamePresenceTransition')
+$transition = [Activator]::CreateInstance($transitionType,$true)
+$observe = $transitionType.GetMethod('Observe',[Reflection.BindingFlags]'Instance, NonPublic')
+if ($observe.Invoke($transition,[object[]]@(1))) { throw 'Departure fired before entering a game' }
+$null=$observe.Invoke($transition,[object[]]@(2))
+if ($observe.Invoke($transition,[object[]]@(1))) { throw 'One sample confirmed a departure' }
+$null=$observe.Invoke($transition,[object[]]@($null))
+if ($observe.Invoke($transition,[object[]]@(0))) { throw 'A missing sample failed to clear confirmation' }
+if (!$observe.Invoke($transition,[object[]]@(1))) { throw 'Confirmed departure did not alert' }
+if ($observe.Invoke($transition,[object[]]@(1))) { throw 'Departure fired a second time' }
+$null=$observe.Invoke($transition,[object[]]@(2))
+$null=$observe.Invoke($transition,[object[]]@(0))
+if (!$observe.Invoke($transition,[object[]]@(0))) { throw 'Rejoining did not rearm departures' }
+'PASS: game departure needs prior gameplay and two valid samples, then alerts once until rejoin'

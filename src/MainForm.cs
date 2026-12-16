@@ -827,7 +827,7 @@ namespace RobloxMultiHub
                 if (!bg && currentPage == "Layout" && tickN % 2 == 0) RefreshWindowList();
                 if (!bg && currentPage == "Sessions" && tickN % 2 == 0) RefreshSessions();
                 if (!bg && currentPage == "Monitor" && tickN % 2 == 0) RefreshMonitor();
-                if (!bg && Store.Settings.ShowPresence && tickN % Math.Max(10, Store.Settings.PresenceSec) == 0) RefreshPresence();
+                if (tickN % Math.Max(10, Store.Settings.PresenceSec) == 0 && (!bg || Store.Settings.GameExitAlerts)) RefreshPresence(!bg);
                 if (tickN % Math.Max(10, Store.Settings.WatcherSec) == 0) RunWatcher();
                 if (Store.Settings.AntiAfk && (DateTime.Now - lastAntiAfk).TotalMinutes >= Math.Max(1, Store.Settings.AntiAfkMin)
                     && (macroForm == null || macroForm.IsDisposed || !macroForm.Busy)) RunAntiAfk();
@@ -2175,17 +2175,30 @@ namespace RobloxMultiHub
         // =====================================================================
         //  Presence
         // =====================================================================
-        async void RefreshPresence()
+        async void RefreshPresence(bool showStatus = true)
         {
-            if (presenceBusy || !Store.Settings.ShowPresence) return;
-            Account src = Store.Accounts.FirstOrDefault(x => x.Cookie.Length > 0 && !AppState.Live(x).CookieBad);
-            if (src == null) return;
-            List<long> ids = Store.Accounts.Where(x => x.UserId > 0).Select(x => x.UserId).Distinct().ToList();
-            if (ids.Count == 0) return;
+            if (presenceBusy) return;
+            bool display = showStatus && Store.Settings.ShowPresence;
+            List<Instance> tracked = Store.Settings.GameExitAlerts ?
+                Launcher.Instances.Where(i => !i.UserClosed && i.Account.UserId > 0 && Launcher.IsAlive(i.Pid)).ToList() :
+                new List<Instance>();
+            if (tracked.Count == 0 && !display)
+            {
+                gamePresence.Clear();
+                return;
+            }
+            Account src = tracked.Select(instance => instance.Account).Concat(Store.Accounts)
+                .FirstOrDefault(account => !string.IsNullOrEmpty(account.Cookie) && !AppState.Live(account).CookieBad);
+            List<long> ids = (display ? Store.Accounts.Select(a => a.UserId) : tracked.Select(i => i.Account.UserId))
+                .Where(id => id > 0).Distinct().ToList();
+            if (ids.Count == 0 || src == null) return;
             presenceBusy = true;
             try
             {
                 Dictionary<long, PresenceInfo> map = await Api.Presence(src.Cookie, ids);
+                if (IsDisposed || Disposing) return;
+                UpdateGameExitAlerts(tracked, map);
+                if (!display) return;
                 foreach (Account acc in Store.Accounts)
                 {
                     PresenceInfo pi;
@@ -2199,7 +2212,7 @@ namespace RobloxMultiHub
                 }
             }
             catch (Exception ex) { Log.Error("presence", ex); }
-            presenceBusy = false;
+            finally { presenceBusy = false; }
             UpdateStatusCells();
         }
     }
