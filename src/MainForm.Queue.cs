@@ -16,6 +16,7 @@ namespace RobloxMultiHub
             public LaunchSpec Destination;
             public string State = "Queued";
             public bool Stalled;
+            public bool IncludeByDefault = true;
         }
 
         readonly List<QueueEntry> batch = new List<QueueEntry>();

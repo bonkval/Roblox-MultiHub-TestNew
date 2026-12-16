@@ -77,7 +77,7 @@ namespace RobloxMultiHub
                     launch.Enabled = count > 0;
                     launch.Text = "Launch ready (" + count + ")";
                 };
-                foreach (QueueEntry entry in candidates) grid.Rows.Add(AppState.Name(entry.Account), "", "", "", true);
+                foreach (QueueEntry entry in candidates) grid.Rows.Add(AppState.Name(entry.Account), "", "", "", entry.IncludeByDefault);
                 grid.CellValueChanged += delegate(object sender, DataGridViewCellEventArgs args)
                 {
                     if (args.RowIndex >= 0 && args.ColumnIndex >= 3) refresh();

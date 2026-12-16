@@ -59,6 +59,12 @@ namespace RobloxMultiHub
                     LaunchSpec destination = entry.Spec == null ? SavedSpec(account) : entry.Spec.Copy();
                     pending.Add(new QueueEntry { Account = account, Destination = destination });
                 }
+                if (review)
+                {
+                    var workspaceIds = new HashSet<string>(preset.Entries.Select(entry => entry.AccountId));
+                    foreach (Account account in Store.Accounts.Where(a => !workspaceIds.Contains(a.Id) && SessionInstance(a) == null))
+                        pending.Add(new QueueEntry { Account = account, Destination = SavedSpec(account), IncludeByDefault = false });
+                }
                 if (pending.Count == 0)
                 {
                     ApplyPresetLayoutOnly(preset);
