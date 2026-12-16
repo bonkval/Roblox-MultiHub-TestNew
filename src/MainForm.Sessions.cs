@@ -157,7 +157,20 @@ namespace RobloxMultiHub
                 Instance instance = SessionInstance(account);
                 UsageSample usage;
                 if (instance != null && UsageMonitor.Samples.TryGetValue(instance.Pid, out usage))
-                    sessionDetail.Text = "GPU " + usage.Gpu.ToString("0.0") + "%";
+                {
+                    var history = UsageMonitor.PrivateHist.ContainsKey(instance.Pid) ? UsageMonitor.PrivateHist[instance.Pid] : null;
+                    string trend = "";
+                    if (history != null && history.Count >= 10)
+                    {
+                        double change = history.Skip(history.Count - 5).Average() - history.Take(5).Average();
+                        trend = "  |  " + change.ToString("+0;-0;0") + " MB recently";
+                        if ((DateTime.Now - instance.Started).TotalMinutes >= 2 && history.Count >= 30 &&
+                            change >= 128 && history.Skip(10).Take(5).Average() > history.Take(5).Average() + 30)
+                            trend += " (rising)";
+                    }
+                    sessionDetail.Text = "Resident " + (usage.Ram / 1048576) + " MB  |  Private " +
+                        (usage.PrivateBytes / 1048576) + " MB  |  GPU " + usage.Gpu.ToString("0.0") + "%" + trend;
+                }
             });
         }
 

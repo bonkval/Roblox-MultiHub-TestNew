@@ -8,6 +8,7 @@ namespace RobloxMultiHub
     {
         public double Cpu;      // percent of the WHOLE PC's CPU (like Task Manager)
         public double Gpu;      // percent of the whole GPU (sum of the process's engine counters)
+        public long PrivateBytes;
         public long Ram;        // working set in bytes
     }
 
@@ -27,6 +28,8 @@ namespace RobloxMultiHub
         public const int HistLen = 40;
         public static Dictionary<int, List<double>> CpuHist = new Dictionary<int, List<double>>();
         public static Dictionary<int, List<double>> RamHist = new Dictionary<int, List<double>>();
+
+        public static Dictionary<int, List<double>> PrivateHist = new Dictionary<int, List<double>>();
 
         static void Push(Dictionary<int, List<double>> hist, int pid, double v)
         {
@@ -55,6 +58,7 @@ namespace RobloxMultiHub
                     int pid = p.Id;
                     UsageSample s = new UsageSample();
                     s.Ram = p.WorkingSet64;
+                    s.PrivateBytes = p.PrivateMemorySize64;
                     long cpu = Native.CpuTime100ns(pid);
                     if (cpu < 0) cpuFailures++;
                     else
@@ -100,9 +104,11 @@ namespace RobloxMultiHub
             foreach (KeyValuePair<int, UsageSample> kv in fresh)
             {
                 Push(CpuHist, kv.Key, kv.Value.Cpu);
+                Push(PrivateHist, kv.Key, kv.Value.PrivateBytes / 1048576.0);
                 Push(RamHist, kv.Key, kv.Value.Ram / 1048576.0);   // MB
             }
             foreach (int pid in new List<int>(CpuHist.Keys)) if (!fresh.ContainsKey(pid)) CpuHist.Remove(pid);
+            foreach (int pid in new List<int>(PrivateHist.Keys)) if (!fresh.ContainsKey(pid)) PrivateHist.Remove(pid);
             foreach (int pid in new List<int>(RamHist.Keys)) if (!fresh.ContainsKey(pid)) RamHist.Remove(pid);
         }
     }
