@@ -92,6 +92,25 @@ try {
    if ($restored[0].Destination.PlaceId -ne 12345) { throw 'Saved launch lost its destination' }
  } finally { $formAgain.Dispose() }
  'PASS: a failed launch survives settings reload and requires review'
+ $clientActivity = $formType.GetField('clientActivity',$flags).GetValue($form)
+ $activityType = $clientActivity.GetType()
+ $idleFor = $activityType.GetMethod('IdleFor',$flags)
+ $instance = [Activator]::CreateInstance($assembly.GetType('RobloxMultiHub.Instance'))
+ $instance.Pid = 12345
+ $instance.Started = [DateTime]::Now.AddMinutes(-20)
+ $idle = $idleFor.Invoke($clientActivity,[object[]]@($instance))
+ if ($idle.TotalMinutes -lt 19) { throw 'The idle timer did not start from client uptime' }
+ $manual = $activityType.GetField('manualInput',$flags).GetValue($clientActivity)
+ $clock = $activityType.GetField('clock',$flags).GetValue($clientActivity)
+ $manual[[int]12345] = $clock.Elapsed
+ $idle = $idleFor.Invoke($clientActivity,[object[]]@($instance))
+ if ($idle.TotalSeconds -ge 1) { throw 'Recent manual input did not reset the individual timer' }
+ $canFocus = $formType.GetMethod('CanTakeFocus',$flags)
+ if ($canFocus.Invoke($form,$null)) { throw 'Anti-AFK can take focus by default' }
+ $store::Settings.ChatAntiAfk = $true
+ if ($canFocus.Invoke($form,$null)) { throw 'Anti-AFK can take focus without active input hooks' }
+ $store::Settings.ChatAntiAfk = $false
+ 'PASS: client idle uses uptime until manual activity and chat Anti-AFK fails closed without input hooks'
  'PASS: startup, filter, navigation, missing login, queue failure, and cancellation during memory pressure'
 } finally {
  $form.Dispose()

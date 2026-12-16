@@ -124,7 +124,7 @@ namespace RobloxMultiHub
                     calibration.X >= rect.Width || calibration.Y >= rect.Height || !Native.GetCursorPos(out pointer)) return;
             }
             IntPtr previous = Native.GetForegroundWindow();
-            if (generation != clientActivity.InputGeneration || !CanTakeFocus()) return;
+            if (previous == IntPtr.Zero || generation != clientActivity.InputGeneration || !CanTakeFocus()) return;
             bool firstClick = false;
             bool moved = false;
             try
@@ -138,8 +138,8 @@ namespace RobloxMultiHub
                         return;
                     var target = new Native.POINT { X = origin.X + calibration.X, Y = origin.Y + calibration.Y };
                     if (!InsideWindow(window.Hwnd, target) || !CanClick(window.Hwnd, generation)) return;
-                    if (!MoveChatPointer(target)) return;
                     moved = true;
+                    if (!MoveChatPointer(target)) return;
                     if (!CanClick(window.Hwnd, generation) || !InsideWindow(window.Hwnd, target)) return;
                     ClickChat();
                     firstClick = true;
