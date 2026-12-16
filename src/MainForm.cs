@@ -166,11 +166,18 @@ namespace RobloxMultiHub
             topBar.Margin = Padding.Empty;
             topBarRef = topBar;
             Label title = Ui.Lbl("ValMultiRBX", "title");
-            title.Location = new Point(18, 7);
+            if (Icon != null)
+            {
+                Bitmap mark = Icon.ToBitmap();
+                PictureBox brand = new PictureBox { Image = mark, Location = new Point(12, 12), Size = new Size(44, 44), SizeMode = PictureBoxSizeMode.Zoom };
+                brand.Disposed += delegate { mark.Dispose(); };
+                topBar.Controls.Add(brand);
+            }
+            title.Location = new Point(64, 7);
             topBar.Controls.Add(title);
             topTitleRef = title;
             Label sub = Ui.Lbl(Lang.T("Multi-account launcher"), "muted");
-            sub.Location = new Point(21, 43);
+            sub.Location = new Point(66, 43);
             topBar.Controls.Add(sub);
             topSubRef = sub;
             DiscordIcon disc = new DiscordIcon();
