@@ -52,7 +52,13 @@ namespace RobloxMultiHub
                 Native.SWP_NOACTIVATE | Native.SWP_NOZORDER | Native.SWP_NOSENDCHANGING);
         }
 
-        readonly Dictionary<string, LaunchSpec> closedSessions = new Dictionary<string, LaunchSpec>();
+        sealed class ClosedSession
+        {
+            public LaunchSpec Destination;
+            public Rectangle? Placement;
+        }
+
+        readonly Dictionary<string, ClosedSession> closedSessions = new Dictionary<string, ClosedSession>();
 
         void CloseForLater(Account account)
         {
@@ -60,21 +66,57 @@ namespace RobloxMultiHub
             if (instance == null || instance.Spec == null) return;
             if (MessageBox.Show(this, "Close " + AppState.Name(account) + " and leave its Roblox session? You can try to rejoin later.",
                 "Close for later", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            closedSessions[account.Id] = instance.Spec.Copy();
+            SaveClosedSession(account, instance);
             StopAccount(account);
             RefreshSessions();
+        }
+
+        void SaveClosedSession(Account account, Instance instance)
+        {
+            var session = new ClosedSession { Destination = instance.Spec.Copy() };
+            using (new DpiScope())
+            {
+                WinInfo window = WindowLayout.FindRobloxWindows().FirstOrDefault(w => w.Pid == instance.Pid && w.HasWindow && !w.Minimized);
+                if (window != null)
+                {
+                    Rectangle beforeTile;
+                    session.Placement = tileRestore.TryGetValue(window.Hwnd, out beforeTile) ? beforeTile : window.Rect;
+                }
+            }
+            closedSessions[account.Id] = session;
+        }
+
+        void RestartSession(Account account)
+        {
+            Instance instance = SessionInstance(account);
+            if (launching || instance == null || instance.Spec == null) return;
+            if (MessageBox.Show(this, "Leave and try to rejoin " + AppState.Name(account) + "'s current destination?",
+                "Restart session", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            SaveClosedSession(account, instance);
+            StopAccount(account);
+            RejoinClosed(account);
         }
 
         async void RejoinClosed(Account account)
         {
             if (launching || SessionInstance(account) != null) return;
-            LaunchSpec destination;
-            if (!closedSessions.TryGetValue(account.Id, out destination)) return;
+            ClosedSession session;
+            if (!closedSessions.TryGetValue(account.Id, out session)) return;
             SetLaunching(true);
             try
             {
-                await RunLaunch(new List<Account> { account }, destination, false);
-                if (SessionInstance(account) != null) closedSessions.Remove(account.Id);
+                await RunLaunch(new List<Account> { account }, session.Destination, false);
+                Instance relaunched = SessionInstance(account);
+                if (relaunched != null)
+                {
+                    using (new DpiScope())
+                    {
+                        WinInfo window = WindowLayout.FindRobloxWindows().FirstOrDefault(w => w.Pid == relaunched.Pid && w.HasWindow);
+                        if (window != null && session.Placement.HasValue)
+                            SetSessionRectangle(window.Hwnd, FitSavedRectangle(session.Placement.Value, WindowLayout.GetMonitors()));
+                    }
+                    closedSessions.Remove(account.Id);
+                }
                 RefreshSessions();
             }
             catch (Exception ex) { Log.Error("Rejoin session", ex); AddLog("Could not rejoin the saved destination."); }
@@ -143,18 +185,21 @@ namespace RobloxMultiHub
             ToolStripMenuItem rejoin = (ToolStripMenuItem)Ui.Item("Rejoin saved destination", delegate { WithSession(RejoinClosed); });
             menu.Items.Add(close);
             menu.Items.Add(rejoin);
+            var restart = (ToolStripMenuItem)Ui.Item("Restart client", delegate { WithSession(RestartSession); });
+            menu.Items.Add(restart);
             var background = (ToolStripMenuItem)Ui.Item("Minimize when in background", delegate { WithSession(ToggleBackgroundProfile); });
             menu.Items.Add(background);
             menu.Items.Add(Ui.Item("Game performance profile...", delegate { WithSession(EditGameProfile); }));
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
-                close.Enabled = rejoin.Enabled = background.Enabled = false;
+                close.Enabled = rejoin.Enabled = background.Enabled = restart.Enabled = false;
                 WithSession(delegate(Account account)
                 {
                     background.Enabled = true;
                     background.Checked = Store.Settings.BackgroundSessionIds != null && Store.Settings.BackgroundSessionIds.Contains(account.Id);
                     bool running = SessionInstance(account) != null;
                     close.Enabled = running;
+                    restart.Enabled = running && !launching;
                     rejoin.Enabled = !running && closedSessions.ContainsKey(account.Id);
                 });
                 e.Cancel = !background.Enabled;
