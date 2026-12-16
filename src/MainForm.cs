@@ -39,6 +39,7 @@ namespace RobloxMultiHub
         int logClosedPx = 34, logOpenPx = 190;         // real pixel heights (DPI scaled in ScaleLayout)
         TableLayoutPanel bodyTable;
         string currentPage = "";
+        int accountsSplitWidth;
         readonly Dictionary<string, Panel> pages = new Dictionary<string, Panel>();
         readonly Dictionary<string, RoundButton> navButtons = new Dictionary<string, RoundButton>();
         readonly List<string> logLines = new List<string>();
@@ -424,12 +425,12 @@ namespace RobloxMultiHub
             FlowLayoutPanel top = NewNavFlow();
             top.Dock = DockStyle.Top;
             top.Controls.Add(NavBtn("Sessions", "Sessions", false, null));
-            top.Controls.Add(NavBtn("Home", Lang.T("\U0001F3E0  Home"), false, null));
+            top.Controls.Add(NavBtn("Home", "Accounts", false, "Manage your saved accounts."));
             top.Controls.Add(NavBtn("Launch", Lang.T("\U0001F680  Launch"), false, null));
             top.Controls.Add(NavBtn("Servers", Lang.T("\U0001F310  Servers"), false, null));
             top.Controls.Add(NavBtn("Layout", Lang.T("\u25A6  Layout"), false, null));
             top.Controls.Add(NavBtn("Monitor", Lang.T("\U0001F4CA  Monitor"), false, null));
-            top.Controls.Add(NavBtn("Presets", Lang.T("\U0001F4BE  Presets"), false, null));
+            top.Controls.Add(NavBtn("Presets", "Workspaces", false, null));
             top.Controls.Add(NavBtn("Perf", Lang.T("⚡  Perf"), false, null));
             top.Controls.Add(NavBtn("Beta", Lang.T("\U0001F9EA  Beta"), false, "New features that are still being tested. They move to their proper page once proven."));
 
@@ -629,7 +630,7 @@ namespace RobloxMultiHub
             page.Controls.Add(goLaunch);
         }
 
-        static readonly string[] PageOrder = new string[] { "Home", "Launch", "Servers", "Layout", "Monitor", "Presets", "Perf", "Beta", "Settings", "Help" };
+        static readonly string[] PageOrder = new string[] { "Sessions", "Home", "Launch", "Servers", "Layout", "Monitor", "Presets", "Perf", "Beta", "Settings", "Help" };
 
         void ShowPage(string key)
         {
@@ -639,6 +640,18 @@ namespace RobloxMultiHub
             {
                 if (kv.Value.Visible && kv.Value.Dock == DockStyle.Fill && kv.Key != key) fromP = kv.Value;
                 else if (kv.Key != key) { kv.Value.Visible = false; kv.Value.Dock = DockStyle.None; }
+            }
+            if (key == "Sessions" && !split.Panel1Collapsed)
+            {
+                accountsSplitWidth = split.SplitterDistance;
+                split.Panel1Collapsed = true;
+            }
+            else if (key != "Sessions" && split.Panel1Collapsed)
+            {
+                split.Panel1Collapsed = false;
+                int limit = split.ClientSize.Width - split.Panel2MinSize - split.SplitterWidth;
+                if (limit >= split.Panel1MinSize)
+                    split.SplitterDistance = Math.Max(split.Panel1MinSize, Math.Min(limit, accountsSplitWidth));
             }
             currentPage = key;
             Panel toP;
@@ -905,7 +918,8 @@ namespace RobloxMultiHub
             try
             {
                 int w = Math.Min(Store.Settings.SplitW, split.Width - split.Panel2MinSize - split.SplitterWidth);
-                split.SplitterDistance = Math.Max(split.Panel1MinSize, w);
+                accountsSplitWidth = Math.Max(split.Panel1MinSize, w);
+                if (!split.Panel1Collapsed) split.SplitterDistance = accountsSplitWidth;
             }
             catch (Exception ex) { Log.Error("splitter", ex); }
             UpdateMultiChip();
@@ -996,7 +1010,7 @@ namespace RobloxMultiHub
                 {
                     Store.Settings.WinW = ClientSize.Width;
                     Store.Settings.WinH = ClientSize.Height;
-                    Store.Settings.SplitW = split.SplitterDistance;
+                    Store.Settings.SplitW = split.Panel1Collapsed ? accountsSplitWidth : split.SplitterDistance;
                 }
                 Store.SaveSettings();
                 Store.SaveAccounts();

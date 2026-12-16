@@ -65,11 +65,16 @@ namespace RobloxMultiHub
                 Dock = DockStyle.Fill, View = View.Details, MultiSelect = false,
                 FullRowSelect = true, HideSelection = false, Tag = "rows"
             };
-            sessionRows.Columns.Add("Account", 120);
-            sessionRows.Columns.Add("Game", 122);
+            sessionRows.Columns.Add("Account", 155);
+            sessionRows.Columns.Add("Game", 190);
             sessionRows.Columns.Add("Status", 100);
             sessionRows.Columns.Add("CPU", 65);
-            sessionRows.Columns.Add("RAM", 75);
+            sessionRows.Columns.Add("RAM", 83);
+            sessionRows.SizeChanged += delegate
+            {
+                int fixedWidth = sessionRows.Columns.Cast<ColumnHeader>().Where((column, index) => index != 1).Sum(column => column.Width);
+                sessionRows.Columns[1].Width = Math.Max(120, sessionRows.ClientSize.Width - fixedWidth - SystemInformation.VerticalScrollBarWidth);
+            };
             sessionRows.SelectedIndexChanged += delegate { UpdateSessionDetail(); };
             sessionRows.DoubleClick += delegate { WithSession(FocusSession); };
             BuildSessionWindowMenu();
