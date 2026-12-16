@@ -137,7 +137,17 @@ namespace RobloxMultiHub
                             Launcher.BreakerClear(account);
                             bool resolved = destination.Kind != "Private" || !string.IsNullOrEmpty(destination.LinkCode) ||
                                 string.IsNullOrEmpty(destination.ShareCode) || await ResolveSavedShare(account, destination);
-                            entry.State = resolved && await Launcher.LaunchAsync(account, destination, AddLog) ? "Running" : "Failed";
+                            if (!resolved) entry.State = "Failed";
+                            else
+                            {
+                                Task<bool> launch = Launcher.LaunchAsync(account, destination, AddLog);
+                                if (await Task.WhenAny(launch, Task.Delay(25000)) != launch && !launch.IsCompleted)
+                                {
+                                    SendSessionAlert(account, "the launch is taking longer than expected");
+                                    RefreshQueue("Still waiting for " + AppState.Name(account));
+                                }
+                                entry.State = await launch ? "Running" : "Failed";
+                            }
                         }
                         catch (Exception ex)
                         {

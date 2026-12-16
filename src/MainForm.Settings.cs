@@ -293,6 +293,15 @@ namespace RobloxMultiHub
                 "Useful with multi-instance: if this app starts before Roblox does, it always wins the lock. Adds a normal Windows startup entry that you can remove here again.",
                 chkStartup);
 
+            CheckBox alerts = Ui.Chk("Notify me when a client exits or a launch stalls", S.SessionAlerts, null);
+            alerts.CheckedChanged += delegate
+            {
+                S.SessionAlerts = alerts.Checked;
+                if (!alerts.Checked && sessionAlerts != null) sessionAlerts.Visible = false;
+                Store.SaveSettings();
+            };
+            p.Opt("Desktop notifications", "Click an alert to open the account in Sessions.", alerts);
+
             p.Section("Updates");
             chkCheckUpdates = Ui.Chk("Check for a new version when MultiHub starts", S.CheckUpdates, null);
             p.Opt("Notifies about updates; never downloads.",

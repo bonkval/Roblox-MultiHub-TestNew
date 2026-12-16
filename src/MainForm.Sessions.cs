@@ -197,7 +197,10 @@ namespace RobloxMultiHub
                 if (instance.UserClosed) continue;
                 if (Launcher.IsAlive(instance.Pid)) exitedSessions.Remove(instance.Account.Id);
                 else if (instance.Spec != null && !exitedSessions.ContainsKey(instance.Account.Id))
+                {
                     exitedSessions.Add(instance.Account.Id, instance.Spec.Copy());
+                    SendSessionAlert(instance.Account, "the Roblox client exited");
+                }
             }
             foreach (string id in exitedSessions.Keys.Where(i => !Store.Accounts.Any(a => a.Id == i)).ToArray())
                 exitedSessions.Remove(id);
