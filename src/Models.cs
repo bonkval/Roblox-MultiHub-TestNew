@@ -197,6 +197,7 @@ namespace RobloxMultiHub
         // Run lighter while minimized to the taskbar: lower this app's own process priority and skip
         // the purely-visual work (the watcher, webhook and screenshots keep running).
         public bool SessionAlerts;
+        public List<string> BackgroundSessionIds = new List<string>();
         public bool BackgroundLight = true;
 
         // Discord Rich Presence ("Playing Roblox MultiHub" on your profile). Needs a Discord Application ID.

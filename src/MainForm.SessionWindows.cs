@@ -81,6 +81,24 @@ namespace RobloxMultiHub
             finally { SetLaunching(false); }
         }
 
+        void ToggleBackgroundProfile(Account account)
+        {
+            if (Store.Settings.BackgroundSessionIds == null) Store.Settings.BackgroundSessionIds = new List<string>();
+            List<string> selected = Store.Settings.BackgroundSessionIds;
+            if (!selected.Remove(account.Id)) selected.Add(account.Id);
+            Store.SaveSettings();
+        }
+
+        void ApplySessionBackgroundProfiles()
+        {
+            List<string> selected = Store.Settings.BackgroundSessionIds;
+            if (selected == null || selected.Count == 0) return;
+            int foreground = MaxAlts.ActiveRobloxPid();
+            var pids = new HashSet<int>(Launcher.Instances.Where(i => !i.UserClosed && i.Pid != foreground &&
+                (DateTime.Now - i.Started).TotalSeconds >= 20 && selected.Contains(i.Account.Id)).Select(i => i.Pid));
+            if (pids.Count > 0) ParkWindows(WindowLayout.FindRobloxWindows().Where(w => pids.Contains(w.Pid)));
+        }
+
         void BuildSessionWindowMenu()
         {
             var menu = new ContextMenuStrip();
@@ -88,16 +106,20 @@ namespace RobloxMultiHub
             ToolStripMenuItem rejoin = (ToolStripMenuItem)Ui.Item("Rejoin saved destination", delegate { WithSession(RejoinClosed); });
             menu.Items.Add(close);
             menu.Items.Add(rejoin);
+            var background = (ToolStripMenuItem)Ui.Item("Minimize when in background", delegate { WithSession(ToggleBackgroundProfile); });
+            menu.Items.Add(background);
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
-                close.Enabled = rejoin.Enabled = false;
+                close.Enabled = rejoin.Enabled = background.Enabled = false;
                 WithSession(delegate(Account account)
                 {
+                    background.Enabled = true;
+                    background.Checked = Store.Settings.BackgroundSessionIds != null && Store.Settings.BackgroundSessionIds.Contains(account.Id);
                     bool running = SessionInstance(account) != null;
                     close.Enabled = running;
                     rejoin.Enabled = !running && closedSessions.ContainsKey(account.Id);
                 });
-                e.Cancel = !close.Enabled && !rejoin.Enabled;
+                e.Cancel = !background.Enabled;
             };
             sessionRows.ContextMenuStrip = menu;
             sessionRows.Disposed += delegate { menu.Dispose(); };

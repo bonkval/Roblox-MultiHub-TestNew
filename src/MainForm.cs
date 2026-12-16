@@ -800,6 +800,7 @@ namespace RobloxMultiHub
                     Launcher.ApplyTaskbarHiding();
                     CapProber.Tick(UsageMonitor.Count, AddLog);
                     MaxAlts.Tick();
+                    ApplySessionBackgroundProfiles();
                     RamCap.Tick();
                     DiscordRpc.Update(UsageMonitor.Count, Store.Accounts.Count);
                     if (!bg)
