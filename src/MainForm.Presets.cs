@@ -410,38 +410,40 @@ namespace RobloxMultiHub
             }
 
             SetLaunching(true);
-            launchCts = new CancellationTokenSource();
-            CancellationToken ct = launchCts.Token;
             try
             {
                 RebuildRunningIds();
-                int delay = Math.Max(0, Store.Settings.LaunchDelaySec);
-                bool launchedAny = false;
-                for (int i = 0; i < pr.Entries.Count; i++)
+                var ready = new List<QueueEntry>();
+                foreach (PresetEntry entry in pr.Entries)
                 {
-                    if (ct.IsCancellationRequested) break;
-                    PresetEntry e = pr.Entries[i];
-                    Account acc = Store.Accounts.FirstOrDefault(x => x.Id == e.AccountId);
-                    if (acc == null) { AddLog("Preset: account " + e.Username + " is no longer in the list - skipped."); continue; }
-                    if (runningIds.Contains(acc.Id)) { AddLog("Preset: " + AppState.Name(acc) + " is already running - only its window is moved."); continue; }
-                    LaunchSpec spec = await PresetSpec(e, acc);
-                    if (spec == null) { AddLog("Preset: no game known for " + AppState.Name(acc) + " - skipped."); continue; }
-                    if (launchedAny && delay > 0) await Task.Delay(delay * 1000, ct);
-                    if (spec.PlaceId > 0) AddRecent(spec.PlaceId);
-                    await Launcher.LaunchAsync(acc, spec, AddLog);
-                    launchedAny = true;
-                    UpdateStatusCells();
+                    Account account = Store.Accounts.FirstOrDefault(a => a.Id == entry.AccountId);
+                    if (account == null || runningIds.Contains(account.Id)) continue;
+                    LaunchSpec destination = await PresetSpec(entry, account);
+                    string issue = ReviewIssue(account, destination);
+                    if (issue != null) { AddLog("Preset skipped " + AppState.Name(account) + ": " + issue); continue; }
+                    ready.Add(new QueueEntry { Account = account, Destination = destination });
                 }
-                if (!ct.IsCancellationRequested)
+                if (ready.Count > 0)
                 {
-                    await RestorePresetWindows(pr, ct);
+                    batch.Clear();
+                    batch.AddRange(ready);
+                    await ProcessLaunchQueue(ready);
+                }
+
+                if (ready.Any(entry => entry.State == "Cancelled")) AddLog("Preset cancelled.");
+                else
+                {
+                    using (var layoutCancellation = new CancellationTokenSource())
+                    {
+                        launchCts = layoutCancellation;
+                        try { await RestorePresetWindows(pr, layoutCancellation.Token); }
+                        finally { launchCts = null; }
+                    }
                     AddLog("Preset '" + pr.Name + "' is ready.");
                 }
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { AddLog("Preset cancelled."); }
             catch (Exception ex) { Log.Error("RunPreset", ex); AddLog("Preset failed: " + ex.Message); }
-            if (ct.IsCancellationRequested) AddLog("Preset cancelled.");
-            launchCts = null;
             // Hand your own MultiHub settings back - a preset keeps its settings to itself and never changes yours.
             if (pr.Settings != null)
             {
