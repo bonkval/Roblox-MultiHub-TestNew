@@ -25,9 +25,23 @@ namespace RobloxMultiHub
 
         static Theme() { Set(true); }
 
+        internal static readonly string[] AccentNames = { "Deep violet", "Dark plum", "Midnight blue", "Forest teal", "Dark wine" };
+        static readonly Color[] AccentSwatches =
+        {
+            Color.FromArgb(82, 51, 122), Color.FromArgb(108, 45, 85), Color.FromArgb(38, 72, 119),
+            Color.FromArgb(28, 81, 76), Color.FromArgb(112, 43, 55)
+        };
+
+        internal static Color DarkSwatch(string name)
+        {
+            int index = Array.IndexOf(AccentNames, name);
+            return AccentSwatches[Math.Max(0, index)];
+        }
+
         public static void Set(bool dark)
         {
             Dark = dark;
+            Accent = DarkSwatch(Store.Settings.DarkAccent);
             if (dark)
             {
                 Bg = Color.FromArgb(16, 16, 21);
@@ -36,7 +50,7 @@ namespace RobloxMultiHub
                 Border = Color.FromArgb(43, 42, 51);
                 Text = Color.FromArgb(232, 235, 240);
                 Muted = Color.FromArgb(146, 153, 168);
-                Sel = Color.FromArgb(55, 38, 77);
+                Sel = Color.FromArgb((Accent.R + Panel.R) / 2, (Accent.G + Panel.G) / 2, (Accent.B + Panel.B) / 2);
             }
             else
             {

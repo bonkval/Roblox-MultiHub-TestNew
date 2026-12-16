@@ -30,6 +30,7 @@ namespace RobloxMultiHub
             top.Controls.Add(title);
             top.Controls.Add(sessionSearch);
             top.Controls.Add(sessionGroups);
+            top.Controls.Add(Ui.Btn("Group style", 87, delegate { EditSessionGroupStyle(); }, ""));
             top.Controls.Add(sessionCompact);
             attentionButton = Ui.Btn("Needs attention", 134, delegate
             {
@@ -84,11 +85,42 @@ namespace RobloxMultiHub
         {
             string selected = sessionGroups.SelectedItem as string;
             string[] groups = new[] { "All groups" }.Concat(Store.Accounts.Select(a => a.Group)
-                .Where(g => !string.IsNullOrWhiteSpace(g)).Distinct().OrderBy(g => g)).ToArray();
+                .Where(g => !string.IsNullOrWhiteSpace(g)).Distinct().OrderByDescending(g => g == Store.Settings.FavoriteGroup).ThenBy(g => g)).ToArray();
             if (sessionGroups.Items.Cast<string>().SequenceEqual(groups)) return;
             sessionGroups.Items.Clear();
             sessionGroups.Items.AddRange(groups);
             sessionGroups.SelectedIndex = Math.Max(0, Array.IndexOf(groups, selected));
+        }
+
+        void EditSessionGroupStyle()
+        {
+            string group = sessionGroups.SelectedIndex > 0 ? sessionGroups.SelectedItem as string : null;
+            if (group == null) { AddLog("Choose a group to set its color or pin it."); return; }
+            var settings = Store.Settings;
+            if (settings.GroupColors == null) settings.GroupColors = new System.Collections.Generic.Dictionary<string, string>();
+            using (var dialog = new Form { Text = group, ClientSize = new Size(300, 140), StartPosition = FormStartPosition.CenterParent })
+            {
+                var swatch = Ui.Cmb(180, new[] { "Default" }.Concat(Theme.AccentNames).ToArray());
+                string saved;
+                swatch.SelectedIndex = settings.GroupColors.TryGetValue(group, out saved) ?
+                    Math.Max(0, swatch.Items.IndexOf(saved)) : 0;
+                var pin = Ui.Chk("Pin as favorite group", settings.FavoriteGroup == group, null);
+                var body = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10),
+                    FlowDirection = FlowDirection.TopDown, WrapContents = false };
+                body.Controls.Add(swatch);
+                body.Controls.Add(pin);
+                body.Controls.Add(Ui.Btn("Save", 75, delegate { dialog.DialogResult = DialogResult.OK; }, "primary"));
+                dialog.Controls.Add(body);
+                Theme.Apply(dialog);
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (swatch.SelectedIndex <= 0) settings.GroupColors.Remove(group);
+                else settings.GroupColors[group] = swatch.SelectedItem.ToString();
+                if (pin.Checked) settings.FavoriteGroup = group;
+                else if (settings.FavoriteGroup == group) settings.FavoriteGroup = "";
+                Store.SaveSettings();
+                RefreshSessionGroups();
+                RefreshSessions();
+            }
         }
 
         static Instance SessionInstance(Account account)
@@ -133,6 +165,11 @@ namespace RobloxMultiHub
                             if (row.SubItems[col].Text != values[col]) row.SubItems[col].Text = values[col];
                     }
                     row.Tag = account;
+                    row.BackColor = Theme.Panel;
+                    string swatch;
+                    if (!string.IsNullOrWhiteSpace(account.Group) && Store.Settings.GroupColors != null &&
+                        Store.Settings.GroupColors.TryGetValue(account.Group, out swatch))
+                        row.BackColor = Theme.DarkSwatch(swatch);
                     row.Selected = selected == account.Id;
                     index++;
                 }

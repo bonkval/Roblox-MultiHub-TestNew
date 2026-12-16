@@ -278,6 +278,17 @@ namespace RobloxMultiHub
             cbTheme = Ui.Cmb(140, "Dark", "Light");
             cbTheme.SelectedIndex = S.Theme == "Light" ? 1 : 0;
             p.Opt("Dark or light look.", "Switches the whole window immediately.", Ui.Fld("Theme", 120), cbTheme);
+            ComboBox accent = Ui.Cmb(160, Theme.AccentNames);
+            accent.SelectedIndex = Math.Max(0, Array.IndexOf(Theme.AccentNames, S.DarkAccent));
+            accent.SelectedIndexChanged += delegate
+            {
+                if (accent.SelectedIndex < 0) return;
+                S.DarkAccent = Theme.AccentNames[accent.SelectedIndex];
+                Theme.Set(Theme.Dark);
+                ApplyTheme();
+                Store.SaveSettings();
+            };
+            p.Opt("Choose a dark accent.", "Changes controls and selection colors.", Ui.Fld("Accent", 120), accent);
             List<string[]> langs = Lang.Available();
             string[] langNames = new string[langs.Count];
             for (int i = 0; i < langs.Count; i++) langNames[i] = langs[i][1];

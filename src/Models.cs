@@ -157,6 +157,9 @@ namespace RobloxMultiHub
         public string LastFollow = "";
         public bool UseSavedPerAccount = true;
         public List<string> Groups = new List<string>();
+        public string FavoriteGroup = "";
+        public string DarkAccent = "";
+        public Dictionary<string, string> GroupColors = new Dictionary<string, string>();
         public List<GameEntry> Recent = new List<GameEntry>();
         public List<PinnedRect> Pinned = new List<PinnedRect>();
         public LayoutSettings Layout = new LayoutSettings();
