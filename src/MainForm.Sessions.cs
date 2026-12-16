@@ -13,6 +13,7 @@ namespace RobloxMultiHub
         CheckBox sessionCompact;
         Label sessionDetail;
         Label sessionDetailTitle;
+        readonly ClientActivity clientActivity = new ClientActivity();
         Panel sessionDetailPanel;
         bool sessionDetailsHidden;
         Button sessionResolve;
@@ -94,6 +95,8 @@ namespace RobloxMultiHub
             sessionRows.Columns.Add("Status", 100);
             sessionRows.Columns.Add("CPU", 65);
             sessionRows.Columns.Add("RAM", 83);
+            sessionRows.Columns.Add("Uptime", 72);
+            sessionRows.Columns.Add("No input", 77);
             sessionRows.SizeChanged += delegate
             {
                 int fixedWidth = sessionRows.Columns.Cast<ColumnHeader>().Where((column, index) => index != 1).Sum(column => column.Width);
@@ -210,7 +213,9 @@ namespace RobloxMultiHub
                     if (instance != null) UsageMonitor.Samples.TryGetValue(instance.Pid, out usage);
                     string[] values = { AppState.Name(account), target == null ? "" : target.Describe(), state,
                         usage == null ? "" : usage.Cpu.ToString("0.0") + "%",
-                        usage == null ? "" : (usage.Ram / 1048576).ToString() + " MB" };
+                        usage == null ? "" : (usage.Ram / 1048576).ToString() + " MB",
+                        instance == null ? "" : ActivityTime(DateTime.Now - instance.Started),
+                        instance == null || !clientActivity.Available ? "" : ActivityTime(clientActivity.IdleFor(instance)) };
                     ListViewItem row;
                     if (index == sessionRows.Items.Count) row = sessionRows.Items.Add(new ListViewItem(values));
                     else
@@ -233,6 +238,13 @@ namespace RobloxMultiHub
             finally { sessionRows.EndUpdate(); refreshingSessionRows = false; }
             UpdateSelectionLabel();
             UpdateSessionDetail();
+        }
+
+        static string ActivityTime(TimeSpan duration)
+        {
+            if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
+            return duration.TotalHours >= 1 ? ((int)duration.TotalHours) + "h " + duration.Minutes + "m" :
+                duration.Minutes + "m " + duration.Seconds + "s";
         }
 
         string SelectedSessionId()

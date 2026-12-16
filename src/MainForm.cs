@@ -89,6 +89,7 @@ namespace RobloxMultiHub
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
             BuildUi();
+            Disposed += delegate { clientActivity.Dispose(); };
 
             Log.Line += OnLogLine;
             Avatars.Updated += OnAvatarsUpdated;
@@ -810,6 +811,7 @@ namespace RobloxMultiHub
                     WebhookStatus.Tick();
                     WebhookShots.Tick();
                     TrackSessionExits();
+                    clientActivity.ForgetInactive();
                     Launcher.SweepZombies();
                     Launcher.ApplyLowMemoryPriority();
                     Launcher.ApplyTaskbarHiding();
@@ -908,6 +910,7 @@ namespace RobloxMultiHub
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            if (!clientActivity.Start()) AddLog("Physical input tracking is unavailable. Idle timers and Anti-AFK are disabled.");
             ScaleLayout();
             // never let the window be bigger than the screen (small laptops / high DPI scaling)
             Rectangle wa = Screen.FromControl(this).WorkingArea;
