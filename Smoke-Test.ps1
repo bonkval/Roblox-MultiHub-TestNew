@@ -1,0 +1,88 @@
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+[Windows.Forms.Application]::EnableVisualStyles()
+$build = Join-Path $PSScriptRoot 'RobloxMultiHub.exe'
+$assembly = [Reflection.Assembly]::LoadFrom($build)
+$store = $assembly.GetType('RobloxMultiHub.Store')
+$testDir = [string]([IO.Path]::Combine([IO.Path]::GetTempPath(), ('ValMultiRBX-Smoke-' + [Guid]::NewGuid().ToString('N'))))
+$store::Init($testDir)
+$accountType = $assembly.GetType('RobloxMultiHub.Account')
+$accounts = $store::Accounts
+$account = [Activator]::CreateInstance($accountType)
+$account.Username = 'SmokeUser'
+$account.Group = 'SmokeGroup'
+$account.SavedPlaceId = '12345'
+$accounts.Add($account)
+for ($i=0; $i -lt 499; $i++) {
+ $fake=[Activator]::CreateInstance($accountType)
+ $fake.Username='Fake' + $i
+ $fake.Group='Test'
+ $accounts.Add($fake)
+}
+[GC]::Collect()
+$before=[GC]::GetTotalMemory($true)
+$timer=[Diagnostics.Stopwatch]::StartNew()
+$formType = $assembly.GetType('RobloxMultiHub.MainForm')
+$form = [Activator]::CreateInstance($formType,[object[]]@($false))
+try {
+ $flags = [Reflection.BindingFlags]'Instance, NonPublic'
+ if ($form.Text -ne 'ValMultiRBX') { throw 'Branding mismatch' }
+ if ($formType.GetField('currentPage',$flags).GetValue($form) -ne 'Sessions') { throw 'Startup page mismatch' }
+ $rows = $formType.GetField('sessionRows',$flags).GetValue($form)
+ if ($rows.Items.Count -ne 500 -or $rows.Items[0].Text -ne 'SmokeUser') { throw 'Fake account row missing' }
+ $timer.Stop()
+ $delta=[GC]::GetTotalMemory($true)-$before
+ "500-account constructor: $($timer.ElapsedMilliseconds) ms, managed allocation retained: $([math]::Round($delta/1MB,2)) MiB"
+ $timer.Restart()
+ $method=$formType.GetMethod('RefreshSessions',$flags)
+ for ($i=0; $i -lt 10; $i++) { $method.Invoke($form,$null) }
+ $timer.Stop()
+ "500-account refresh average: $([math]::Round($timer.Elapsed.TotalMilliseconds/10,2)) ms"
+ $filter = $formType.GetField('sessionSearch',$flags).GetValue($form)
+ $filter.Text = 'does-not-match'
+ if ($rows.Items.Count -ne 0) { throw 'Search did not filter account' }
+ $filter.Text = 'SmokeUser'
+ if ($rows.Items.Count -ne 1) { throw 'Search did not restore matching account' }
+ $queue = $formType.GetField('queueStatus',$flags).GetValue($form)
+ if ($queue.Text -ne 'Queue idle') { throw 'Queue did not initialize' }
+ $showPage = $formType.GetMethod('ShowPage',$flags)
+ $split = $formType.GetField('split',$flags).GetValue($form)
+ $accountPageKey = 'Home'
+ $sessions = 'Sessions'
+ $null = $showPage.Invoke($form,[object[]]@($accountPageKey))
+ if ($split.Panel1Collapsed) { throw 'Accounts panel did not open' }
+ $null = $showPage.Invoke($form,[object[]]@($sessions))
+ if (!$split.Panel1Collapsed) { throw 'Sessions did not expand' }
+ $review = $formType.GetMethod('ReviewIssue',[Reflection.BindingFlags]'Static, NonPublic')
+ $target = [Activator]::CreateInstance($assembly.GetType('RobloxMultiHub.LaunchSpec'))
+ $target.PlaceId=12345
+ if ($review.Invoke($null,[object[]]@($account,$target)) -ne 'Sign in again from Accounts') { throw 'Review accepted missing login' }
+ $entryType = $formType.GetNestedType('QueueEntry',[Reflection.BindingFlags]::NonPublic)
+ $entries = $formType.GetField('batch',$flags).GetValue($form)
+ $entry = [Activator]::CreateInstance($entryType,$true)
+ $entryType.GetField('Account').SetValue($entry,$account)
+ $entryType.GetField('Destination').SetValue($entry,$target)
+ $entries.Add($entry)
+ $method = $formType.GetMethod('ProcessLaunchQueue',$flags)
+ $task = $method.Invoke($form,[object[]]@(,$entries))
+ $null = $task.GetAwaiter().GetResult()
+ if ($entryType.GetField('State').GetValue($entry) -ne 'Failed') { throw 'Queue did not record failed launch' }
+ $entryType.GetField('State').SetValue($entry,'Queued')
+ $profile = [Activator]::CreateInstance($assembly.GetType('RobloxMultiHub.GamePerformanceProfile'))
+ $profile.PlaceId=12345
+ $profile.AvailableRamMb=[int]::MaxValue
+ $store::Settings.GameProfiles.Add($profile)
+ $task = $method.Invoke($form,[object[]]@(,$entries))
+ $null=$formType.GetMethod('StopLaunch',$flags).Invoke($form,$null)
+ $wait=[Diagnostics.Stopwatch]::StartNew()
+ while (!$task.IsCompleted -and $wait.ElapsedMilliseconds -lt 3000) {
+   [Windows.Forms.Application]::DoEvents()
+   Start-Sleep -Milliseconds 20
+ }
+ if (!$task.IsCompleted) { throw 'Cancellation did not release memory gate' }
+ $null = $task.GetAwaiter().GetResult()
+ if ($entryType.GetField('State').GetValue($entry) -ne 'Cancelled') { throw 'Queue did not mark pending item cancelled' }
+ 'PASS: startup, filter, navigation, missing login, queue failure, and cancellation during memory pressure'
+} finally {
+ $form.Dispose()
+}
