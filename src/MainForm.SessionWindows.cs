@@ -10,6 +10,48 @@ namespace RobloxMultiHub
     {
         readonly Dictionary<int, IntPtr> parkedWindows = new Dictionary<int, IntPtr>();
 
+        readonly Dictionary<IntPtr, Rectangle> tileRestore = new Dictionary<IntPtr, Rectangle>();
+
+        void TileVisibleSessions()
+        {
+            using (new DpiScope())
+            {
+                if (tileRestore.Count > 0)
+                {
+                    foreach (var saved in tileRestore)
+                        if (Native.IsWindow(saved.Key) && !Native.IsIconic(saved.Key))
+                            SetSessionRectangle(saved.Key, saved.Value);
+                    tileRestore.Clear();
+                    return;
+                }
+                string group = sessionGroups.SelectedIndex > 0 ? sessionGroups.SelectedItem as string : null;
+                var tracked = new HashSet<int>(Launcher.Instances.Where(i => group == null || i.Account.Group == group).Select(i => i.Pid));
+                Rectangle work = Screen.FromHandle(Handle).WorkingArea;
+                int width = Math.Min(248, work.Width), height = Math.Min(150, work.Height);
+                int cols = Math.Max(1, work.Width / width), rows = Math.Max(1, work.Height / height);
+                int index = 0;
+                foreach (WinInfo window in WindowLayout.FindRobloxWindows())
+                {
+                    if (index >= cols * rows) break;
+                    if (!window.HasWindow || window.Minimized || !tracked.Contains(window.Pid)) continue;
+                    var target = new Rectangle(work.Left + (index % cols) * width,
+                        work.Bottom - (index / cols + 1) * height, width, height);
+                    if (SetSessionRectangle(window.Hwnd, target))
+                    {
+                        tileRestore[window.Hwnd] = window.Rect;
+                        index++;
+                    }
+                }
+                if (index > 0) AddLog("Tiled " + index + " clients. Press Tiny tiles again to restore their previous positions.");
+            }
+        }
+
+        static bool SetSessionRectangle(IntPtr handle, Rectangle rectangle)
+        {
+            return Native.SetWindowPos(handle, IntPtr.Zero, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height,
+                Native.SWP_NOACTIVATE | Native.SWP_NOZORDER | Native.SWP_NOSENDCHANGING);
+        }
+
         void PeekSession(Account account)
         {
             Instance instance = SessionInstance(account);
