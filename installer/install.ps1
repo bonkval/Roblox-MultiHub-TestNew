@@ -1,4 +1,4 @@
-# Roblox MultiHub - one-click installer (no admin needed).
+# ValMultiRBX - one-click installer (no admin needed).
 # Copies the app into your user profile, makes Start-menu + Desktop shortcuts and an
 # "Add or remove programs" entry. If RobloxMultiHub.exe is missing it is built first with
 # the C# compiler that ships with Windows 10/11 - nothing to download.
@@ -6,10 +6,10 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)   # project root (parent of \installer)
 $exe  = Join-Path $root 'RobloxMultiHub.exe'
-$dest = Join-Path $env:LOCALAPPDATA 'Programs\RobloxMultiHub'
+$dest = Join-Path $env:LOCALAPPDATA 'Programs\ValMultiRBX'
 
 Write-Host ''
-Write-Host '  Roblox MultiHub - installer' -ForegroundColor Cyan
+Write-Host '  ValMultiRBX - installer' -ForegroundColor Cyan
 Write-Host '  ---------------------------'
 
 # 1. build the exe if it is not already there
@@ -47,21 +47,21 @@ function New-Shortcut($path, $target, $icon) {
     $s.TargetPath = $target
     $s.WorkingDirectory = Split-Path -Parent $target
     $s.IconLocation = $icon
-    $s.Description = 'Roblox MultiHub'
+    $s.Description = 'ValMultiRBX'
     $s.Save()
 }
 $startDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
-New-Shortcut (Join-Path $startDir 'Roblox MultiHub.lnk') $destExe $ico
+New-Shortcut (Join-Path $startDir 'ValMultiRBX.lnk') $destExe $ico
 $desktop = [Environment]::GetFolderPath('Desktop')
-New-Shortcut (Join-Path $desktop 'Roblox MultiHub.lnk') $destExe $ico
+New-Shortcut (Join-Path $desktop 'ValMultiRBX.lnk') $destExe $ico
 
 # 4. Add or remove programs entry (per-user, no admin)
-$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RobloxMultiHub'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ValMultiRBX'
 New-Item -Path $key -Force | Out-Null
-Set-ItemProperty $key 'DisplayName'     'Roblox MultiHub'
+Set-ItemProperty $key 'DisplayName'     'ValMultiRBX'
 Set-ItemProperty $key 'DisplayIcon'     $ico
 Set-ItemProperty $key 'InstallLocation' $dest
-Set-ItemProperty $key 'Publisher'       'Roblox MultiHub'
+Set-ItemProperty $key 'Publisher'       'ValMultiRBX'
 Set-ItemProperty $key 'NoModify'        1
 Set-ItemProperty $key 'NoRepair'        1
 $unInstalled = Join-Path $dest 'uninstall.ps1'
@@ -70,8 +70,8 @@ if (Test-Path $unInstalled) {
 }
 
 Write-Host ''
-Write-Host '  Done! Roblox MultiHub is installed.' -ForegroundColor Green
+Write-Host '  Done! ValMultiRBX is installed.' -ForegroundColor Green
 Write-Host '  A shortcut is on your Desktop and in the Start menu.'
 Write-Host ''
-$ans = Read-Host '  Start Roblox MultiHub now? (Y/n)'
+$ans = Read-Host '  Start ValMultiRBX now? (Y/n)'
 if ($ans -eq '' -or $ans -match '^[Yy]') { Start-Process $destExe }

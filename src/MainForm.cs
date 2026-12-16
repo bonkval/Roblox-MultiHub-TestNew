@@ -77,7 +77,7 @@ namespace RobloxMultiHub
             RightToLeft = (Store.Settings.Language == "ar" || Store.Settings.Language == "he")
                 ? RightToLeft.Yes : RightToLeft.No;
             RightToLeftLayout = false;
-            Text = "Roblox MultiHub";
+            Text = "ValMultiRBX";
             Font = Theme.Base;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -164,7 +164,7 @@ namespace RobloxMultiHub
             topBar.Tag = "card";
             topBar.Margin = Padding.Empty;
             topBarRef = topBar;
-            Label title = Ui.Lbl("Roblox MultiHub", "title");
+            Label title = Ui.Lbl("ValMultiRBX", "title");
             title.Location = new Point(18, 7);
             topBar.Controls.Add(title);
             topTitleRef = title;
@@ -251,7 +251,7 @@ namespace RobloxMultiHub
             topBar.Controls.Add(btnWinMin);
             btnWinClose = Ui.Btn("\u2715", 30, delegate { Close(); }, "danger");
             btnWinClose.Height = 30;
-            Ui.Tips.SetToolTip(btnWinClose, "Close Roblox MultiHub");
+            Ui.Tips.SetToolTip(btnWinClose, "Close ValMultiRBX");
             topBar.Controls.Add(btnWinClose);
 
             // header controls that must keep their own clicks
@@ -579,7 +579,7 @@ namespace RobloxMultiHub
             Panel page = NewPage("Home");
             page.AutoScroll = true;
 
-            Label title = Ui.Lbl("Welcome to Roblox MultiHub", "title");
+            Label title = Ui.Lbl("Welcome to ValMultiRBX", "title");
             title.Location = new Point(20, 20);
             page.Controls.Add(title);
 
@@ -912,13 +912,13 @@ namespace RobloxMultiHub
         void FirstRun()
         {
             if (Store.Settings.FirstRunDone) return;
-            string msg = "Welcome to Roblox MultiHub!\r\n\r\n"
+            string msg = "Welcome to ValMultiRBX!\r\n\r\n"
                 + "To run several Roblox accounts at once the app has to hold Roblox's 'single instance' lock objects "
                 + "(ROBLOX_singletonMutex / ROBLOX_singletonEvent). Nothing is injected into Roblox or modified.\r\n\r\n"
                 + "Please know: Roblox's anti-cheat team has said that running multiple clients may be treated as abusive behaviour, "
                 + "and Roblox can change the client at any time. You use this at your own risk, with your own accounts.\r\n\r\n"
                 + "Turn multi-instance ON now?  (You can change this any time in Settings.)";
-            DialogResult r = MessageBox.Show(this, msg, "Roblox MultiHub - first run", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            DialogResult r = MessageBox.Show(this, msg, "ValMultiRBX - first run", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             Store.Settings.FirstRunDone = true;
             Store.Settings.MultiInstance = r == DialogResult.Yes;
             Store.SaveSettings();
@@ -1928,7 +1928,7 @@ namespace RobloxMultiHub
             List<string> cookies = Util.ExtractCookies(raw);
             if (cookies.Count == 0)
             {
-                MessageBox.Show(this, "No Roblox cookies were found in that text.\r\nA cookie starts with  _|WARNING:-DO-NOT-SHARE-THIS...", "Roblox MultiHub");
+                MessageBox.Show(this, "No Roblox cookies were found in that text.\r\nA cookie starts with  _|WARNING:-DO-NOT-SHARE-THIS...", "ValMultiRBX");
                 return;
             }
             int ok = 0;
