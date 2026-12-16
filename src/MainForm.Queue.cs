@@ -117,8 +117,17 @@ namespace RobloxMultiHub
                                 await Task.Delay(500, token);
                         }
                         token.ThrowIfCancellationRequested();
-                        while (queuePaused) await Task.Delay(250, token);
-                        token.ThrowIfCancellationRequested();
+                        bool recovering = false;
+                        while (true)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            string pressure = entries.Count > 1 ? MemClean.LaunchPressure(recovering) : null;
+                            recovering = pressure != null;
+                            string reason = queuePaused ? "Paused by you" : pressure;
+                            if (reason == null) break;
+                            RefreshQueue(reason);
+                            await Task.Delay(1000, token);
+                        }
                         entry.State = "Starting";
                         RefreshQueue(null);
                         try

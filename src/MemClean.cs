@@ -44,6 +44,24 @@ namespace RobloxMultiHub
             return true;
         }
 
+        internal static string LaunchPressure(bool recovering)
+        {
+            var status = new MEMORYSTATUSEX();
+            status.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+            if (!GlobalMemoryStatusEx(ref status)) return null;
+            const ulong mb = 1024 * 1024;
+            ulong ramFloor = Math.Max(512 * mb, Math.Min(1536 * mb, status.ullTotalPhys / 16));
+            ulong commitFloor = 768 * mb;
+            if (recovering)
+            {
+                ramFloor += 256 * mb;
+                commitFloor += 256 * mb;
+            }
+            if (status.ullAvailPhys < ramFloor) return "Waiting for available RAM";
+            if (status.ullTotalPageFile > 0 && status.ullAvailPageFile < commitFloor) return "Waiting for commit headroom";
+            return null;
+        }
+
         public static bool IsElevated()
         {
             try
