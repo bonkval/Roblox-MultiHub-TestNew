@@ -20,8 +20,8 @@ namespace RobloxMultiHub
     // downloads or replaces anything itself, so it adds no "downloader" behaviour for antivirus to flag.
     public static class Updater
     {
-        public const string LatestApi = "https://api.github.com/repos/Roblox-MultiHub/Roblox-MultiHub/releases/latest";
-        public const string ReleasesPage = "https://github.com/Roblox-MultiHub/Roblox-MultiHub/releases/latest";
+        public const string LatestApi = "https://api.github.com/repos/bonkval/Roblox-MultiHub-TestNew/releases/latest";
+        public const string ReleasesPage = "https://github.com/bonkval/Roblox-MultiHub-TestNew/releases";
 
         static readonly HttpClient Http = new HttpClient();
         static Updater()
@@ -29,7 +29,7 @@ namespace RobloxMultiHub
             try
             {
                 Http.Timeout = TimeSpan.FromSeconds(12);
-                Http.DefaultRequestHeaders.UserAgent.ParseAdd("RobloxMultiHub");   // GitHub refuses requests with no User-Agent
+                Http.DefaultRequestHeaders.UserAgent.ParseAdd("ValMultiRBX");   // GitHub refuses requests with no User-Agent
             }
             catch (Exception) { }
         }
@@ -46,7 +46,17 @@ namespace RobloxMultiHub
             info.Url = ReleasesPage;
             try
             {
-                string json = await Http.GetStringAsync(LatestApi);
+                string json;
+                using (HttpResponseMessage response = await Http.GetAsync(LatestApi))
+                {
+                    if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    {
+                        info.Error = "No ValMultiRBX release has been published on this fork yet.";
+                        return info;
+                    }
+                    response.EnsureSuccessStatusCode();
+                    json = await response.Content.ReadAsStringAsync();
+                }
                 object o = Json.Parse(json);
                 string tag = Json.Str(o, "tag_name");
                 string url = Json.Str(o, "html_url");
