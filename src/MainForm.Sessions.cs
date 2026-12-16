@@ -47,6 +47,7 @@ namespace RobloxMultiHub
             }, "");
             top.Controls.Add(attentionButton);
             top.Controls.Add(Ui.Btn("Tiny tiles", 82, delegate { TileVisibleSessions(); }, ""));
+            top.Controls.Add(Ui.Btn("Undo layout", 96, delegate { UndoLayout(); }, ""));
             sessionSearch.TextChanged += delegate { RefreshSessions(); };
             sessionGroups.DropDown += delegate { RefreshSessionGroups(); };
             sessionGroups.SelectedIndexChanged += delegate { RefreshSessions(); };

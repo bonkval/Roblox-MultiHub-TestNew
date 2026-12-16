@@ -24,6 +24,7 @@ namespace RobloxMultiHub
                     tileRestore.Clear();
                     return;
                 }
+                CaptureLayoutUndo();
                 string group = sessionGroups.SelectedIndex > 0 ? sessionGroups.SelectedItem as string : null;
                 var tracked = new HashSet<int>(Launcher.Instances.Where(i => group == null || i.Account.Group == group).Select(i => i.Pid));
                 Rectangle work = Screen.FromHandle(Handle).WorkingArea;
@@ -191,6 +192,7 @@ namespace RobloxMultiHub
             menu.Items.Add(restart);
             var background = (ToolStripMenuItem)Ui.Item("Minimize when in background", delegate { WithSession(ToggleBackgroundProfile); });
             menu.Items.Add(background);
+            menu.Items.Add(Ui.Item("Locate window", delegate { WithSession(LocateSession); }));
             menu.Items.Add(Ui.Item("Game performance profile...", delegate { WithSession(EditGameProfile); }));
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {

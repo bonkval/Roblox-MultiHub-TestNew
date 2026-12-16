@@ -170,7 +170,7 @@ namespace RobloxMultiHub
             p.Opt("Moves every window into the layout.",
                 "'Arrange now' applies the layout. 'Refresh list' reads the running windows again. 'Restore borders' brings back title bars removed by the borderless option.\n\n"
                 + "Sort Mode fixes the order the grid is filled in: 'Manual' keeps the order of the list (move rows up/down yourself), 'Account name' sorts by account (account1, account3, account10 - digits count as numbers), 'PID' sorts by process id, lowest first. Windows without an account name go last.",
-                Ui.Btn("Arrange now", 130, delegate { ArrangeNow(); }, "primary"),
+                Ui.Btn("Arrange now", 130, delegate { CaptureLayoutUndo(); ArrangeNow(); }, "primary"),
                 Ui.Btn("Refresh list", 110, delegate { RefreshWindowList(); }, ""),
                 Ui.Btn("Restore borders", 130, delegate { WindowLayout.RestoreBorders(); AddLog("Window borders restored."); }, ""),
                 cbSortMode);
@@ -731,7 +731,7 @@ namespace RobloxMultiHub
             if (m.Msg == Native.WM_HOTKEY)
             {
                 int id = m.WParam.ToInt32();
-                if (id == HK_ARRANGE) ArrangeNow();
+                if (id == HK_ARRANGE) { CaptureLayoutUndo(); ArrangeNow(); }
                 else if (id == HK_PREV) FocusStep(-1);
                 else if (id == HK_NEXT) FocusStep(1);
             }

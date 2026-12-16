@@ -320,6 +320,7 @@ namespace RobloxMultiHub
             {
                 if (preset.Settings != null && preset.Settings.Layout != null)
                     Store.Settings.Layout = Json.From<LayoutSettings>(Json.To(preset.Settings.Layout));
+                CaptureLayoutUndo();
                 PlacePresetWindows(preset);
             }
             finally { Store.Settings.Layout = original; }
@@ -485,6 +486,7 @@ namespace RobloxMultiHub
                 if (open >= running) break;
                 await Task.Delay(1000, ct);
             }
+            CaptureLayoutUndo();
             PlacePresetWindows(pr);
             // Roblox can resize its window once the game has loaded - put everything back once more.
             await Task.Delay(6000, ct);
