@@ -653,6 +653,7 @@ namespace RobloxMultiHub
                 if (limit >= split.Panel1MinSize)
                     split.SplitterDistance = Math.Max(split.Panel1MinSize, Math.Min(limit, accountsSplitWidth));
             }
+            if (currentPage == "Monitor" && key != "Monitor") ClearMonitorPreviews();
             currentPage = key;
             Panel toP;
             if (!pages.TryGetValue(key, out toP)) { StyleNav(); return; }

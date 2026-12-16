@@ -55,6 +55,9 @@ namespace RobloxMultiHub
             List<WinInfo> wins = WindowLayout.FindRobloxWindows();
             HashSet<int> seen = new HashSet<int>();
 
+            int activePid = MaxAlts.ActiveRobloxPid();
+            int previewsRemaining = 8;
+            Rectangle viewport = monitorHost.ClientRectangle;
             monitorHost.SuspendLayout();
             foreach (WinInfo w in wins)
             {
@@ -79,7 +82,9 @@ namespace RobloxMultiHub
                 List<double> cpuH, ramH;
                 UsageMonitor.CpuHist.TryGetValue(w.Pid, out cpuH);
                 UsageMonitor.RamHist.TryGetValue(w.Pid, out ramH);
-                card.Update(w, s, cpuH, ramH, w.Pid == MaxAlts.ActiveRobloxPid(), Store.Settings.MaxAlts);
+                bool preview = previewsRemaining > 0 && monitorHost.Visible && card.Bounds.IntersectsWith(viewport);
+                if (preview) previewsRemaining--;
+                card.Update(w, s, cpuH, ramH, w.Pid == activePid, Store.Settings.MaxAlts, preview);
             }
 
             // drop cards whose process is gone
@@ -93,6 +98,11 @@ namespace RobloxMultiHub
             }
             monitorHost.ResumeLayout();
             lblMonitorEmpty.Visible = monCards.Count == 0;
+        }
+
+        void ClearMonitorPreviews()
+        {
+            foreach (MonitorCard card in monCards.Values) card.ClearPreview();
         }
 
         void FocusCard(MonitorCard c) { WindowLayout.Focus(c.Hwnd); }
@@ -184,7 +194,7 @@ namespace RobloxMultiHub
             Controls.Add(bFocus); Controls.Add(bMin); Controls.Add(bClose);
         }
 
-        public void Update(WinInfo w, UsageSample s, List<double> cpuH, List<double> ramH, bool active, bool maxAlts)
+        public void Update(WinInfo w, UsageSample s, List<double> cpuH, List<double> ramH, bool active, bool maxAlts, bool preview)
         {
             Hwnd = w.Hwnd;
             string nm = string.IsNullOrEmpty(w.Account) ? ("PID " + w.Pid) : w.Account;
@@ -214,7 +224,8 @@ namespace RobloxMultiHub
             upLbl.Text = inst != null ? "up " + Fmt(DateTime.Now - inst.Started) : "";
 
             // refresh the preview at most every 3 s (PrintWindow is not free)
-            if (w.HasWindow && !w.Minimized && (DateTime.UtcNow - lastShot).TotalSeconds >= 3)
+            if (!preview || w.Minimized || !w.HasWindow) ClearPreview();
+            else if ((DateTime.UtcNow - lastShot).TotalSeconds >= 3)
             {
                 lastShot = DateTime.UtcNow;
                 Bitmap bmp = Thumb.Capture(w.Hwnd, thumb.Width, thumb.Height);
@@ -222,6 +233,21 @@ namespace RobloxMultiHub
                 thumb.Image = bmp;              // may be null (GPU window came back black) - placeholder shows
                 if (old != null) old.Dispose();
             }
+        }
+
+        public void ClearPreview()
+        {
+            Image previous = thumb.Image;
+            if (previous == null) return;
+            thumb.Image = null;
+            previous.Dispose();
+            lastShot = DateTime.MinValue;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) ClearPreview();
+            base.Dispose(disposing);
         }
 
         static string Fmt(TimeSpan t)
