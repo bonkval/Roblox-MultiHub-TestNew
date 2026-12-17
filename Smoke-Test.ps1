@@ -46,13 +46,13 @@ try {
  $queue = $formType.GetField('queueStatus',$flags).GetValue($form)
  if ($queue.Text -ne 'Queue idle') { throw 'Queue did not initialize' }
  $showPage = $formType.GetMethod('ShowPage',$flags)
- $split = $formType.GetField('split',$flags).GetValue($form)
+ $workspace = $formType.GetField('workspace',$flags).GetValue($form)
  $accountPageKey = 'Home'
  $sessions = 'Sessions'
  $null = $showPage.Invoke($form,[object[]]@($accountPageKey))
- if ($split.Panel1Collapsed) { throw 'Accounts panel did not open' }
+ if ($workspace.ColumnStyles[0].Width -lt 280) { throw 'Accounts panel did not open' }
  $null = $showPage.Invoke($form,[object[]]@($sessions))
- if (!$split.Panel1Collapsed) { throw 'Sessions did not expand' }
+ if ($workspace.ColumnStyles[0].Width -ne 0) { throw 'Sessions did not expand' }
  $review = $formType.GetMethod('ReviewIssue',[Reflection.BindingFlags]'Static, NonPublic')
  $target = [Activator]::CreateInstance($assembly.GetType('RobloxMultiHub.LaunchSpec'))
  $target.PlaceId=12345
@@ -157,6 +157,7 @@ $store::Settings.CheckLoginsAtStartup = $false
 $store::Settings.ShowPresence = $false
 $store::Settings.GameExitAlerts = $false
 $store::Settings.MultiInstance = $false
+$store::Settings.SplitW = 9999
 $layoutForm = [Activator]::CreateInstance($formType,[object[]]@($false))
 try {
  $layoutForm.Show()
@@ -171,15 +172,30 @@ try {
      if ($layoutForm.WindowState -ne [Windows.Forms.FormWindowState]::Normal) { throw 'Restore button did not restore the window' }
      $layoutForm.Size = [Drawing.Size]::new(1180, 670)
    }
-   foreach ($pageKey in @('Sessions','Layout','Monitor','Launch','Servers','Settings','Presets','Perf','Help')) {
+   foreach ($pageKey in @('Servers','Sessions','Layout','Monitor','Launch','Servers','Settings','Presets','Perf','Help')) {
      $null = $navigate.Invoke($layoutForm,[object[]]@($pageKey))
      [Windows.Forms.Application]::DoEvents()
      if (@($pages.Values | Where-Object Visible).Count -ne 1) { throw "Pages overlap at $pageKey" }
      $page = $pages[$pageKey]
+     if ($pageKey -eq 'Servers') {
+       $gameGrid = $formType.GetField('lvGames',$flags).GetValue($layoutForm)
+       if ($page.ClientSize.Width -lt 470 -or $gameGrid.Width -lt 400) {
+         throw "Servers opened compressed in $mode"
+       }
+     }
+     $collapsedControls = @($page.Controls | Where-Object { $_.Visible -and $_.Height -lt 12 -and
+         ($_ -is [Windows.Forms.Button] -or $_.GetType().Name -eq 'RoundTextBox') })
+     if ($collapsedControls.Count) { throw "A form control collapsed vertically in $pageKey while $mode" }
      if ($page.HorizontalScroll.Visible -or @($page.Controls | Where-Object { $_.Visible -and $_.Right -gt $page.ClientSize.Width }).Count) {
        throw "Horizontal overflow in $pageKey while $mode"
      }
    }
  }
- 'PASS: maximized startup, restore button, single-page navigation, and responsive page width'
+ $themeButton = $formType.GetField('btnTheme',$flags).GetValue($layoutForm)
+ $originalTheme = $store::Settings.Theme
+ $themeButton.PerformClick()
+ if ($store::Settings.Theme -eq $originalTheme) { throw 'Portfolio header theme button did not switch the app theme' }
+ $themeButton.PerformClick()
+ if ($store::Settings.Theme -ne $originalTheme) { throw 'Portfolio header theme button did not restore the theme' }
+ 'PASS: first Servers visit, visible controls, maximized and restored page width, and theme switching'
 } finally { $layoutForm.Dispose() }

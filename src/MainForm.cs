@@ -17,12 +17,13 @@ namespace RobloxMultiHub
 
         // shell
         TableLayoutPanel root;
-        SplitContainer split;
+        TableLayoutPanel workspace;
         Panel leftHost;
         Label lblMulti;
         StatBlock statRun, statCpu, statRam;
         TextBox logBox;
         Panel pageHost;
+        EditorialRouteCover routeCover;
         RoundPanel logHost;
         TableLayoutPanel rightTable;
         Label logHeader;
@@ -30,16 +31,14 @@ namespace RobloxMultiHub
         RoundPanel topBarRef;
         Label topTitleRef, topSubRef;
         Control[] headerInteractive = new Control[0];
-        RoundButton btnWinMin, btnWinMax, btnWinClose;
+        RoundButton btnWinMin, btnWinMax, btnWinClose, btnTheme;
         System.Windows.Forms.Timer logAnim;
         float logHFrom, logHTo;
         int logT0;
         const int LogAnimMs = 220;
         const float LogClosedH = 34F, LogOpenH = 190F;
         int logClosedPx = 34, logOpenPx = 190;         // real pixel heights (DPI scaled in ScaleLayout)
-        TableLayoutPanel bodyTable;
         string currentPage = "";
-        int accountsSplitWidth;
         readonly Dictionary<string, Panel> pages = new Dictionary<string, Panel>();
         readonly Dictionary<string, RoundButton> navButtons = new Dictionary<string, RoundButton>();
         readonly List<string> logLines = new List<string>();
@@ -158,14 +157,14 @@ namespace RobloxMultiHub
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             root.Margin = Padding.Empty;
-            root.Padding = new Padding(10);          // the top bar ends where the body ends - no overhang
+            root.Padding = new Padding(12);          // the top bar ends where the body ends - no overhang
             Controls.Add(root);
 
             // ---- top bar: title, live usage, multi-instance status ----
             RoundPanel topBar = new RoundPanel();
             topBar.Dock = DockStyle.Fill;
             topBar.Tag = "card";
-            topBar.GlassSurface = true;
+            topBar.Radius = 0;
             topBar.Margin = Padding.Empty;
             topBarRef = topBar;
             Label title = Ui.Lbl("ValMultiRBX", "title");
@@ -203,7 +202,7 @@ namespace RobloxMultiHub
             lblMulti.Cursor = Cursors.Hand;
             lblMulti.Click += delegate { ShowPage("Settings"); };
             Ui.Tips.SetToolTip(lblMulti, "Click to open Settings. Multi-instance is what lets several Roblox windows run at the same time.");
-            var instanceChip = new RoundPanel { Radius = 9, Tag = "inset", Padding = new Padding(8, 0, 8, 0) };
+            var instanceChip = new RoundPanel { Radius = 19, Tag = "inset", Padding = new Padding(8, 0, 8, 0) };
             instanceChip.Controls.Add(lblMulti);
             lblMulti.Dock = DockStyle.Fill;
             topBar.Controls.Add(instanceChip);
@@ -237,7 +236,7 @@ namespace RobloxMultiHub
             root.RowStyles[0].Height = Math.Max(68, statRun.NeededHeight() + 14);
             topBar.Layout += delegate
             {
-                if (btnWinClose == null || btnWinMax == null) return;
+                if (btnWinClose == null || btnWinMax == null || btnTheme == null) return;
                 // The chrome and usage metrics share the available width.
                 int h = statRun.NeededHeight();
                 int top = Math.Max(0, (topBar.Height - h) / 2);
@@ -245,11 +244,12 @@ namespace RobloxMultiHub
                 btnWinClose.Location = new Point(topBar.Width - btnWinClose.Width - 12, by);
                 btnWinMax.Location = new Point(btnWinClose.Left - btnWinMax.Width - 5, by);
                 btnWinMin.Location = new Point(btnWinMax.Left - btnWinMin.Width - 5, by);
+                btnTheme.Location = new Point(btnWinMin.Left - btnTheme.Width - 10, (topBar.Height - btnTheme.Height) / 2);
 
                 int x = Math.Max(title.Right, sub.Right) + 26;
                 int chipWidth = topBar.Width >= 1040 ? 226 : 144;
-                instanceChip.Bounds = new Rectangle(btnWinMin.Left - chipWidth - 10, (topBar.Height - 36) / 2, chipWidth, 36);
-                int allowance = lblMulti.Left - x - 10;
+                instanceChip.Bounds = new Rectangle(btnTheme.Left - chipWidth - 12, (topBar.Height - 36) / 2, chipWidth, 36);
+                int allowance = instanceChip.Left - x - 10;
                 int blockWidth = Math.Max(0, Math.Min(173, allowance / 3));
                 foreach (StatBlock block in new[] { statRun, statCpu, statRam })
                 {
@@ -279,51 +279,44 @@ namespace RobloxMultiHub
             btnWinClose.Height = 30;
             Ui.Tips.SetToolTip(btnWinClose, "Close ValMultiRBX");
             topBar.Controls.Add(btnWinClose);
+            btnTheme = Ui.Btn("", 38, delegate { if (cbTheme != null) cbTheme.SelectedIndex = Theme.Dark ? 1 : 0; }, "theme");
+            btnTheme.Size = new Size(38, 38);
+            UpdateThemeButton();
+            topBar.Controls.Add(btnTheme);
 
             // header controls that must keep their own clicks
-            headerInteractive = new Control[] { btnWinMin, btnWinMax, btnWinClose, instanceChip };
+            headerInteractive = new Control[] { btnWinMin, btnWinMax, btnWinClose, btnTheme, instanceChip };
             root.Controls.Add(topBar, 0, 0);
 
-            // ---- body: sidebar | (accounts | page), with a draggable splitter ----
-            TableLayoutPanel body = new TableLayoutPanel();
-            bodyTable = body;
-            body.Dock = DockStyle.Fill;
-            body.ColumnCount = 2;
-            body.RowCount = 1;
-            body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 208F));   // sidebar (178 button + padding + slack)
+            var body = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty,
+                Padding = new Padding(12, 0, 12, 0)
+            };
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            body.Padding = new Padding(0, 10, 10, 10);   // gap to the top bar; outer spacing comes from root.Padding
-            body.Margin = Padding.Empty;
             root.Controls.Add(body, 0, 1);
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 47F));
             BuildQueueBar();
-
             BuildSidebar(body);
 
-            split = new SplitContainer();
-            split.Size = new Size(900, 600);
-            try
+            workspace = new TableLayoutPanel
             {
-                split.Orientation = Orientation.Vertical;
-                split.SplitterWidth = 10;
-                split.FixedPanel = FixedPanel.Panel1;
-                split.Panel1MinSize = 300;
-                split.Panel2MinSize = 470;
-            }
-            catch (Exception ex) { Log.Error("split", ex); }
-            split.BorderStyle = BorderStyle.None;
-            split.TabStop = false;
-            split.Dock = DockStyle.Fill;
-            split.Margin = Padding.Empty;
-            split.SplitterMoved += delegate { LayoutCards(); };
-            body.Controls.Add(split, 1, 0);
+                Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty
+            };
+            workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
+            workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            workspace.SizeChanged += delegate { LayoutWorkspace(); };
+            body.Controls.Add(workspace, 0, 1);
 
             leftHost = new RoundPanel();
             leftHost.Dock = DockStyle.Fill;
             leftHost.Tag = "card";
             leftHost.Padding = new Padding(8);
-            split.Panel1.Controls.Add(leftHost);
+            leftHost.Margin = new Padding(0, 0, 14, 0);
+            workspace.Controls.Add(leftHost, 0, 0);
 
             rightTable = new TableLayoutPanel();
             rightTable.Dock = DockStyle.Fill;
@@ -333,13 +326,13 @@ namespace RobloxMultiHub
             rightTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));     // page
             rightTable.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));     // log (collapsed by default)
             rightTable.Margin = Padding.Empty;
-            split.Panel2.Controls.Add(rightTable);
+            workspace.Controls.Add(rightTable, 1, 0);
 
             pageHost = new RoundPanel();
             pageHost.Dock = DockStyle.Fill;
             pageHost.Tag = "card";
-            ((RoundPanel)pageHost).GlassSurface = true;
-            pageHost.Padding = new Padding(6);
+            ((RoundPanel)pageHost).Radius = 0;
+            pageHost.Padding = new Padding(1);
             pageHost.Margin = Padding.Empty;
             rightTable.Controls.Add(pageHost, 0, 0);
 
@@ -394,7 +387,6 @@ namespace RobloxMultiHub
                 root.RowStyles[0] = new RowStyle(SizeType.Absolute, 70F * sy);
                 root.RowStyles[2] = new RowStyle(SizeType.Absolute, 47F * sy);
             }
-            if (bodyTable != null) bodyTable.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, 208F * sx);
             logClosedPx = Math.Max(34, (int)(LogClosedH * sy));
             logOpenPx = Math.Max(60, (int)(LogOpenH * sy));
             if (logHeader != null && !logOpen) logHeader.Height = logClosedPx;   // stay dead-center at this DPI
@@ -424,81 +416,47 @@ namespace RobloxMultiHub
 
         void BuildSidebar(TableLayoutPanel body)
         {
-            RoundPanel side = new RoundPanel();
-            side.Dock = DockStyle.Fill;
-            side.Tag = "card";
-            side.GlassSurface = true;
-            side.Padding = new Padding(11, 12, 11, 12);
-            side.Margin = Padding.Empty;            // spacing to the accounts panel comes from body.Padding
-            body.Controls.Add(side, 0, 0);
-
-            // bottom group first, so Dock=Bottom keeps it pinned under the top group
-            FlowLayoutPanel bottom = NewNavFlow();
-            bottom.Dock = DockStyle.Bottom;
-            Panel sep = new Panel();
-            sep.Tag = "line";
-            sep.Height = 1;
-            sep.Width = 178;
-            sep.Margin = new Padding(1, 6, 1, 8);
-            bottom.Controls.Add(sep);
-            bottom.Controls.Add(NavBtn("Settings", "Settings", false, "Open all options and toggles. Multi-instance, performance, alerts, startup and more."));
-            bottom.Controls.Add(NavBtn("Help", "Help", false, "Guides, FAQ and troubleshooting."));
-            bottom.Controls.Add(NavBtn("Macro", "Macros", true, "Record and replay mouse + keyboard (like TinyTask) in its own window."));
-
-            FlowLayoutPanel top = NewNavFlow();
-            top.Dock = DockStyle.Top;
-            top.Controls.Add(NavBtn("Sessions", "Sessions", false, null));
-            top.Controls.Add(NavBtn("Home", "Accounts", false, "Manage your saved accounts."));
-            top.Controls.Add(NavBtn("Launch", "Launch", false, null));
-            top.Controls.Add(NavBtn("Servers", "Servers", false, null));
-            top.Controls.Add(NavBtn("Layout", "Layout", false, null));
-            top.Controls.Add(NavBtn("Monitor", "Monitor", false, null));
-            top.Controls.Add(NavBtn("Presets", "Workspaces", false, null));
-            top.Controls.Add(NavBtn("Perf", "Performance", false, null));
-            top.Controls.Add(NavBtn("Beta", "Experimental", false, "New features that are still being tested. They move to their proper page once proven."));
-
-            side.Controls.Add(bottom);
-            side.Controls.Add(top);
-        }
-
-        FlowLayoutPanel NewNavFlow()
-        {
-            FlowLayoutPanel f = new FlowLayoutPanel();
-            f.FlowDirection = FlowDirection.TopDown;
-            f.WrapContents = false;
-            f.AutoSize = true;
-            f.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            f.Margin = Padding.Empty;
-            f.Tag = "card";
-            return f;
+            var nav = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true, Margin = Padding.Empty, Padding = new Padding(12, 4, 8, 5), Tag = "paper"
+            };
+            nav.Controls.Add(NavBtn("Sessions", "Sessions", false, null));
+            nav.Controls.Add(NavBtn("Home", "Accounts", false, "Manage your saved accounts."));
+            nav.Controls.Add(NavBtn("Launch", "Launch", false, null));
+            nav.Controls.Add(NavBtn("Servers", "Servers", false, null));
+            nav.Controls.Add(NavBtn("Layout", "Layout", false, null));
+            nav.Controls.Add(NavBtn("Monitor", "Monitor", false, null));
+            nav.Controls.Add(NavBtn("Presets", "Workspaces", false, null));
+            nav.Controls.Add(NavBtn("Perf", "Performance", false, null));
+            nav.Controls.Add(NavBtn("Beta", "Experimental", false, null));
+            nav.Controls.Add(NavBtn("Settings", "Settings", false, null));
+            nav.Controls.Add(NavBtn("Help", "Help", false, null));
+            nav.Controls.Add(NavBtn("Macro", "Macros", true, "Record or replay input in its own window."));
+            body.Controls.Add(nav, 0, 0);
         }
 
         RoundButton NavBtn(string key, string label, bool macro, string tip)
         {
-            RoundButton b = Ui.Btn(label, 178, null, "nav");
-            b.Width = 178;
-            b.Height = 37;
-            b.LeftAlign = true;
-            switch (key)
-            {
-                case "Sessions": b.Glyph = ""; break;
-                case "Home": b.Glyph = ""; break;
-                case "Launch": b.Glyph = ""; break;
-                case "Servers": b.Glyph = ""; break;
-                case "Layout": b.Glyph = ""; break;
-                case "Monitor": b.Glyph = ""; break;
-                case "Presets": b.Glyph = ""; break;
-                case "Perf": b.Glyph = ""; break;
-                case "Beta": b.Glyph = ""; break;
-                case "Settings": b.Glyph = ""; break;
-                case "Help": b.Glyph = ""; break;
-                case "Macro": b.Glyph = ""; break;
-            }
-            b.Margin = new Padding(0, 2, 0, 2);
-            b.Click += delegate { if (macro) OpenMacro(); else ShowPage(key); };
-            if (!string.IsNullOrEmpty(tip)) Ui.Tips.SetToolTip(b, tip);
-            navButtons[key] = b;
-            return b;
+            RoundButton button = Ui.Btn(label, 55, null, "nav");
+            button.Width = TextRenderer.MeasureText(button.Text, button.Font).Width + 29;
+            button.Height = 40;
+            button.Margin = new Padding(0, 0, 5, 0);
+            button.Click += delegate { if (macro) OpenMacro(); else ShowPage(key); };
+            if (!string.IsNullOrEmpty(tip)) Ui.Tips.SetToolTip(button, tip);
+            navButtons[key] = button;
+            return button;
+        }
+
+        void LayoutWorkspace()
+        {
+            if (workspace == null || leftHost == null) return;
+            bool showAccounts = currentPage == "Home" || currentPage == "Launch" || currentPage == "Servers";
+            int available = workspace.ClientSize.Width;
+            int width = !showAccounts ? 0 : Math.Min(380, Math.Max(280, available / 3));
+            if (workspace.ColumnStyles[0].Width != width)
+                workspace.ColumnStyles[0].Width = width;
+            leftHost.Visible = showAccounts;
         }
 
         void ToggleLog()
@@ -634,71 +592,26 @@ namespace RobloxMultiHub
             return p;
         }
 
-        // A calm welcome page (the sidebar's default), in the style of modern launchers.
         void BuildHomePage()
         {
-            Panel page = NewPage("Home");
-            page.AutoScroll = true;
-
-            Label title = Ui.Lbl("Welcome to ValMultiRBX", "title");
-            title.Location = new Point(20, 20);
-            page.Controls.Add(title);
-
-            Label sub = Ui.Lbl("Run all your Roblox accounts at once. Three steps to your first game.", "muted");
-            sub.AutoSize = false; sub.Size = new Size(PageW - 40, 22); sub.Location = new Point(20, 60);
-            page.Controls.Add(sub);
-
-            string[][] steps = new string[][]
-            {
-                new string[] { "1", "Add your accounts", "Sign in with a browser, or paste cookies. They're encrypted and stay on this PC." },
-                new string[] { "2", "Pick a game", "Paste a game link, a place ID or a private server on the Launch page." },
-                new string[] { "3", "Press Launch", "Launch as many accounts as you want, then line the windows up on the Layout page." }
-            };
-            int cardW = 206, cardH = 158, gap = 12, x = 20, y = 96;
-            foreach (string[] s in steps)
-            {
-                RoundPanel card = new RoundPanel();
-                card.Tag = "card2";
-                card.BackColor = Theme.Panel2;
-                card.Size = new Size(cardW, cardH);
-                card.Location = new Point(x, y);
-                Label n = Ui.Lbl(s[0], "section"); n.Font = Theme.Big; n.Location = new Point(16, 12); card.Controls.Add(n);
-                Label h = Ui.Lbl(s[1], ""); h.Font = Theme.CardName; h.Location = new Point(16, 56); card.Controls.Add(h);
-                Label d = Ui.Lbl(s[2], "muted"); d.AutoSize = false; d.Size = new Size(cardW - 32, 72); d.Location = new Point(16, 84); card.Controls.Add(d);
-                page.Controls.Add(card);
-                x += cardW + gap;
-            }
-
-            RoundButton add = Ui.Btn("+  Add account", 170, null, "primary");
-            add.Height = 40; add.Location = new Point(20, y + cardH + 24);
+            var page = NewPage("Home");
+            var content = new PageBuilder(page, PageW);
+            content.Title("Accounts", "Add your Roblox accounts and choose which ones to launch together.");
+            content.Section("Account setup");
+            RoundButton add = Ui.Btn("Add an account", 148, null, "primary");
             add.Click += delegate { if (addMenu != null) addMenu.Show(add, new Point(0, add.Height)); };
-            page.Controls.Add(add);
-
-            RoundButton goLaunch = Ui.Btn("Go to Launch", 140, delegate { ShowPage("Launch"); }, "");
-            goLaunch.Height = 40; goLaunch.Location = new Point(206, y + cardH + 24);
-            page.Controls.Add(goLaunch);
+            content.Row(add, Ui.Btn("Open Launch", 118, delegate { ShowPage("Launch"); }, ""));
+            content.Note("Select accounts in the list to launch them together. Saved logins are encrypted on this PC.");
         }
-
 
         void ShowPage(string key)
         {
             foreach (KeyValuePair<string, Panel> page in pages)
                 if (page.Key != key) page.Value.Visible = false;
-            bool showAccounts = key == "Home" || key == "Launch" || key == "Servers";
-            if (!showAccounts && !split.Panel1Collapsed)
-            {
-                accountsSplitWidth = split.SplitterDistance;
-                split.Panel1Collapsed = true;
-            }
-            else if (showAccounts && split.Panel1Collapsed)
-            {
-                split.Panel1Collapsed = false;
-                int limit = split.ClientSize.Width - split.Panel2MinSize - split.SplitterWidth;
-                if (limit >= split.Panel1MinSize)
-                    split.SplitterDistance = Math.Max(split.Panel1MinSize, Math.Min(limit, accountsSplitWidth));
-            }
             if (currentPage == "Monitor" && key != "Monitor") ClearMonitorPreviews();
+            bool changedPage = currentPage != key;
             currentPage = key;
+            LayoutWorkspace();
             Panel toP;
             if (!pages.TryGetValue(key, out toP)) { StyleNav(); return; }
             StyleNav();
@@ -710,6 +623,31 @@ namespace RobloxMultiHub
             toP.Dock = DockStyle.Fill;
             toP.Visible = true;
             toP.BringToFront();
+            workspace.PerformLayout();
+            pageHost.PerformLayout();
+            toP.PerformLayout();
+            if (changedPage && Visible && Store.Settings.Animations && SystemInformation.IsMenuAnimationEnabled)
+                RevealPortfolioPage(toP);
+        }
+
+        void RevealPortfolioPage(Panel page)
+        {
+            if (routeCover != null) routeCover.Dispose();
+            var cover = new EditorialRouteCover();
+            routeCover = cover;
+            cover.Bounds = pageHost.ClientRectangle;
+            pageHost.Controls.Add(cover);
+            cover.BringToFront();
+            EditorialTitle.RevealIn(page);
+            Anim.Go(this, 360, delegate(float progress)
+            {
+                if (cover.IsDisposed) return;
+                cover.SetBounds(0, 0, pageHost.ClientSize.Width, (int)(pageHost.ClientSize.Height * (1 - progress)));
+            }, delegate
+            {
+                if (routeCover == cover) routeCover = null;
+                cover.Dispose();
+            });
         }
 
         // Separate top-level window (no owner), so its 'Stay on top' never lifts the hub with it.
@@ -732,7 +670,6 @@ namespace RobloxMultiHub
             {
                 bool act = kv.Key == currentPage;
                 RoundButton b = kv.Value;
-                b.Wipe = act ? 1f : 0f;
                 b.Active = act;
                 b.Invalidate();
             }
@@ -747,9 +684,19 @@ namespace RobloxMultiHub
             btnViewCards.Invalidate();
         }
 
+        void UpdateThemeButton()
+        {
+            if (btnTheme == null) return;
+            btnTheme.Glyph = Theme.Dark ? "" : "";
+            btnTheme.AccessibleName = Theme.Dark ? "Switch to light mode" : "Switch to dark mode";
+            Ui.Tips.SetToolTip(btnTheme, btnTheme.AccessibleName);
+            btnTheme.Invalidate();
+        }
+
         void ApplyTheme()
         {
             Theme.Apply(this);
+            UpdateThemeButton();
             if (accMenu != null) StyleMenus();
             StyleNav();
             StyleViewButtons();
@@ -938,18 +885,12 @@ namespace RobloxMultiHub
                 Size = new Size(Math.Min(Width, wa.Width), Math.Min(Height, wa.Height));
                 Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (wa.Height - Height) / 2);
             }
-            try
-            {
-                int w = Math.Min(Store.Settings.SplitW, split.Width - split.Panel2MinSize - split.SplitterWidth);
-                accountsSplitWidth = Math.Max(split.Panel1MinSize, w);
-                if (!split.Panel1Collapsed) split.SplitterDistance = accountsSplitWidth;
-            }
-            catch (Exception ex) { Log.Error("splitter", ex); }
             UpdateMultiChip();
             UsageMonitor.Update();
             UpdateStatusCells();
             MaximizedBounds = Screen.FromControl(this).WorkingArea;
             WindowState = startMinimized ? FormWindowState.Minimized : FormWindowState.Maximized;
+            LayoutWorkspace();
             FirstRun();
             if (Store.Settings.MultiInstance) MultiInstance.Start();
             StartupChecks();
@@ -1034,7 +975,7 @@ namespace RobloxMultiHub
                 {
                     Store.Settings.WinW = ClientSize.Width;
                     Store.Settings.WinH = ClientSize.Height;
-                    Store.Settings.SplitW = split.Panel1Collapsed ? accountsSplitWidth : split.SplitterDistance;
+
                 }
                 Store.SaveSettings();
                 Store.SaveAccounts();

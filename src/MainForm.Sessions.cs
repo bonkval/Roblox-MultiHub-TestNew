@@ -30,17 +30,16 @@ namespace RobloxMultiHub
         void BuildSessionsPage()
         {
             Panel page = NewPage("Sessions");
-            page.Padding = new Padding(16);
+            page.Padding = new Padding(28, 20, 28, 16);
             var top = SessionToolbar(DockStyle.Top);
-            var title = Ui.Lbl("Sessions", "title");
-            title.Margin = new Padding(0, 4, 14, 0);
+            var title = new EditorialTitle("Sessions") { Dock = DockStyle.Top, AutoSize = false, Height = 75 };
             sessionSearch = Ui.Txt(166, "");
             sessionSearch.AccessibleName = "Find account";
             sessionSearch.Cue = "Search accounts";
             sessionGroups = new DarkCombo { Width = 136, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Account group" };
             sessionCompact = Ui.Chk("Compact", false, null);
             sessionCompact.Margin = new Padding(7, 8, 6, 0);
-            top.Controls.Add(title);
+
             top.Controls.Add(sessionSearch);
             top.Controls.Add(sessionGroups);
             top.Controls.Add(Ui.Btn("Group style", 87, delegate { EditSessionGroupStyle(); }, ""));
@@ -146,6 +145,7 @@ namespace RobloxMultiHub
             page.Controls.Add(sessionDetailPanel);
             page.Controls.Add(footer);
             page.Controls.Add(top);
+            page.Controls.Add(title);
             BuildWorkspaceBar(page);
             RefreshWorkspaceBar();
             RefreshSessionGroups();

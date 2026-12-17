@@ -16,7 +16,7 @@ namespace RobloxMultiHub
             Panel page = NewPage("Monitor");
 
             var heading = new Panel { Dock = DockStyle.Top, Padding = new Padding(24, 18, 24, 8), Tag = "card" };
-            Label title = Ui.Lbl(Lang.T("Monitor"), "title");
+            Label title = new EditorialTitle(Lang.T("Monitor")) { Height = 75, AutoSize = false };
             title.Dock = DockStyle.Top;
             Label summary = Ui.Lbl("Live previews and resource usage for your Roblox clients.", "muted");
             summary.AutoSize = false;
@@ -28,7 +28,7 @@ namespace RobloxMultiHub
             {
                 int textWidth = Math.Max(100, heading.ClientSize.Width - heading.Padding.Horizontal);
                 int lines = TextRenderer.MeasureText(summary.Text, summary.Font, new Size(textWidth, 1000), TextFormatFlags.WordBreak).Height;
-                int height = heading.Padding.Vertical + title.PreferredHeight + lines + 9;
+                int height = heading.Padding.Vertical + title.Height + lines + 9;
                 if (heading.Height != height) heading.Height = height;
             };
             heading.Height = 78;

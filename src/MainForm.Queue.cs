@@ -28,8 +28,8 @@ namespace RobloxMultiHub
 
         void BuildQueueBar()
         {
-            var shell = new RoundPanel { Dock = DockStyle.Fill, Radius = 10, Padding = new Padding(6, 3, 6, 3),
-                GlassSurface = true, Tag = "card", Margin = new Padding(0, 3, 0, 0) };
+            var shell = new RoundPanel { Dock = DockStyle.Fill, Radius = 1, Padding = new Padding(6, 3, 6, 3),
+                Tag = "card", Margin = new Padding(0, 3, 0, 0) };
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Tag = "card" };
             shell.Controls.Add(bar);
             queueStatus = Ui.Lbl("Queue idle", "muted");

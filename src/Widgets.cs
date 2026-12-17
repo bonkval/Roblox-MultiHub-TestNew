@@ -22,34 +22,18 @@ namespace RobloxMultiHub
         static int Clamp(int v) { return v < 0 ? 0 : (v > 255 ? 255 : v); }
     }
 
-    // Rounded, self-painted button. Sizes itself to its text so nothing is ever cut off.
+    // Portfolio-style text navigation and square action buttons.
     public class RoundButton : Button
     {
-        public string Kind = "";        // "", "primary", "danger", "nav"
-        public bool Active;             // highlighted state of nav / toggle buttons
+        public string Kind = "";
+        public bool Active;
         public string Glyph = "";
-        public bool LeftAlign;          // left-align the text (sidebar items) instead of centering
-        public float Opacity = 1f;      // 0..1, applied while painting (used for show/hide animations)
-        public float TextOpacity = 1f;  // text can fade faster than the body while a button shrinks
-        public float Wipe;              // nav only: how much of the active highlight is shown (0..1)
-        Point? growAt;                  // where the highlight evolves out from (the click point)
-        float growFrom, growTo;         // evolve animation, driven by the SAME clock and repaint
-        int growT0;                     // timer as the ripple so the two never beat against each other
-        bool growing;
-        bool hover;
+        public bool LeftAlign;
+        public float Opacity = 1f;
+        public float TextOpacity = 1f;
         bool pressed;
-        Color curFill, curText, curBorder;   // smoothly animated toward their target each frame
-        bool colorsInit;
-        // every animating button repaints on the ONE shared 8ms animation clock (Anim.Frame) -
-        // per-button WinForms timers delivered uneven ~15.6ms WM_TIMERs, which read as judder
-        static readonly System.Collections.Generic.HashSet<RoundButton> animating = new System.Collections.Generic.HashSet<RoundButton>();
-        static bool frameHooked;
-        int animUntil;                          // safety: no animation legitimately runs this long
-        Point rippleAt;                      // click ripple origin (the press point)
-        float rippleR;                       // press point -> farthest corner, the radius the circle reaches
-        int rippleT0;
-        bool rippling;
-        const int RippleMs = 400;            // the ripple law: r * sqrt(t) grows, 0.15*(1-t)^2 fades, 0.4s
+        float hover;
+        bool hot;
 
         public RoundButton()
         {
@@ -58,273 +42,127 @@ namespace RobloxMultiHub
             FlatAppearance.BorderSize = 0;
             Cursor = Cursors.Hand;
             Font = Theme.Base;
-            Height = 30;
+            Height = 34;
         }
 
-        // Starts (or reverses) the highlight evolve, on the shared animation clock.
-        public void Evolve(float to)
+        public void FitText(int minimum)
         {
-            growFrom = CurrentGrow();
-            growTo = to;
-            growT0 = Environment.TickCount;
-            growing = true;
-            RunAnim();
+            Width = Math.Max(minimum, TextRenderer.MeasureText(Text, Font).Width + 25);
         }
 
-        // The CURRENT highlight amount (0..1); advances from its timestamps so the painted frame is
-        // always correct no matter when repaints arrive, and settles Wipe when finished.
-        float CurrentGrow()
+        void HoverTo(bool enter)
         {
-            if (!growing) return Wipe;
-            float t = Math.Min(1f, (Environment.TickCount - growT0) / (float)Anim.Ms);
-            if (t >= 1f) { growing = false; Wipe = growTo; return Wipe; }
-            float e = 1f - (1f - t) * (1f - t) * (1f - t);
-            return growFrom + (growTo - growFrom) * e;
-        }
-
-        public bool Evolving { get { return growing; } }
-
-        // called by the shared clock every frame: advances (and settles) the highlight value from
-        // its timestamps, INDEPENDENT of painting - so the state can never get stuck even if a
-        // button is not repainted by the branch that would normally advance it
-        internal void Advance() { CurrentGrow(); }
-
-        public void FitText(int minWidth)
-        {
-            Size ts = TextRenderer.MeasureText(Text, Font);
-            Width = Math.Max(minWidth, ts.Width + 28);
-        }
-
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; pressed = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            pressed = true;
-            if (e.Button == MouseButtons.Left && Store.Settings.Animations)
+            hot = enter;
+            float from = hover;
+            if (!SystemInformation.IsMenuAnimationEnabled)
             {
-                rippleAt = e.Location;
-                growAt = e.Location;
-                // farthest corner from the press point - the radius the circle has at t = 1
-                float dx = Math.Max(e.X, Width - e.X);
-                float dy = Math.Max(e.Y, Height - e.Y);
-                rippleR = (float)Math.Sqrt(dx * dx + dy * dy);
-                rippleT0 = Environment.TickCount;
-                rippling = true;
+                hover = enter ? 1 : 0;
+                Invalidate();
+                return;
             }
-            Invalidate();
-            base.OnMouseDown(e);
+            Anim.Go(this, 240, delegate(float progress)
+            {
+                if (IsDisposed) return;
+                hover = from + ((enter ? 1 : 0) - from) * progress;
+                Invalidate();
+            }, null);
         }
+
+        protected override void OnMouseEnter(EventArgs e) { HoverTo(true); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            pressed = false;
+            HoverTo(false);
+            base.OnMouseLeave(e);
+        }
+        protected override void OnMouseDown(MouseEventArgs e) { pressed = true; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { pressed = false; Invalidate(); base.OnMouseUp(e); }
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
-        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) animating.Remove(this);
+            if (disposing) Anim.Cancel(this);
             base.Dispose(disposing);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Panel);
-            if (Width < 6 || Height < 6) return;
-            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-
-            // ---- target colours for the current state ----
-            Color fill = Theme.Panel2;
-            Color border = Theme.Border;
-            Color text = Theme.Text;
-            if (Kind == "primary")
+            Graphics graphics = e.Graphics;
+            Color paper = Parent == null ? Theme.Panel : Parent.BackColor;
+            graphics.Clear(paper);
+            if (Width < 5 || Height < 5) return;
+            Rectangle bounds = new Rectangle(1, 1, Width - 3, Height - 3);
+            bool nav = Kind == "nav";
+            bool theme = Kind == "theme";
+            bool primary = Kind == "primary" || (Kind == "toggle" && Active);
+            Color foreground = primary ? Theme.Bg : Theme.Text;
+            Color fill = primary ? Theme.Text : paper;
+            Color edge = primary ? Theme.Text : Theme.Border;
+            if (nav)
             {
-                fill = Theme.Accent;
-                border = Theme.Accent;
-                text = Color.White;
-                if (hover) fill = Tint.Shift(fill, 18);
+                foreground = Active ? Theme.Text : Tint.Mix(Theme.Muted, Theme.Text, hover);
+                fill = paper;
             }
-            else if (Kind == "danger")
+            else if (primary)
             {
-                border = Theme.Bad;
-                text = Theme.Bad;
-                if (hover) fill = Tint.Mix(Theme.Panel2, Theme.Bad, 0.2f);
+                fill = Tint.Mix(fill, paper, hover);
+                foreground = Tint.Mix(foreground, Theme.Text, hover);
             }
-            else if (Kind == "nav")
-            {
-                if (Active) { fill = Theme.Sel; text = Theme.Text; }
-                else { fill = hover ? Theme.Panel2 : Theme.Panel; text = hover ? Theme.Text : Theme.Muted; }
-                border = fill;
-            }
-            else if (Kind == "toggle")
-            {
-                // outlined like a normal button, filled when it is the active choice (List / Cards)
-                if (Active) { fill = Theme.Accent; border = Theme.Accent; text = Color.White; }
-                else { fill = Theme.Panel2; border = hover ? Theme.Accent : Theme.Border; text = Theme.Text; }
-            }
-            else if (hover) fill = Tint.Shift(fill, Theme.Dark ? 14 : -10);
-            if (pressed) fill = Tint.Shift(fill, -14);
-            if (!Enabled) { text = Theme.Muted; fill = Theme.Panel; border = Theme.Border; }
-
-            // ---- ease the displayed colours toward the target (smooth hover / active) ----
-            if (!colorsInit) { curFill = fill; curText = text; curBorder = border; colorsInit = true; }
             else
             {
-                curFill = Lerp(curFill, fill, 0.28f);
-                curText = Lerp(curText, text, 0.34f);
-                curBorder = Lerp(curBorder, border, 0.28f);
+                fill = Tint.Mix(paper, Theme.Panel2, hover);
+                edge = Tint.Mix(edge, Theme.Text, hover);
+                if (Kind == "danger") foreground = Theme.Bad;
             }
-
-            Color drawFill = Fade(curFill, Opacity);
-            Color drawBorder = Fade(curBorder, Opacity);
-            Color drawText = Fade(curText, Opacity);
-            using (GraphicsPath path = Shapes.Round(r, Math.Min(10, Height / 2)))
+            if (pressed) fill = Theme.Sel;
+            if (!Enabled) { fill = paper; foreground = Theme.Muted; edge = Theme.Border; }
+            using (var surface = new SolidBrush(fill))
+            using (var line = new Pen(edge))
             {
-                if (Kind == "nav")
+                if (theme)
                 {
-                    // nav body: the plain panel colour, then the active highlight. When a tab is
-                    // clicked the highlight EVOLVES out of the click point (the ripple's origin,
-                    // same clock): the accent fills a circle that grows with the ripple until it
-                    // covers the whole rounded rectangle. The tab being left just dissolves.
-                    using (SolidBrush b = new SolidBrush(hover && !Active ? Theme.Panel2 : Theme.Panel)) g.FillPath(b, path);
-                    if (Active || Wipe > 0.01f)
-                    {
-                        if (Active)
-                        {
-                            float w = Math.Max(0f, Math.Min(1f, CurrentGrow()));
-                            Point o = growAt ?? new Point(Width / 2, Height / 2);
-                            int rr = Math.Max(1, (int)(Math.Sqrt(Width * (double)Width + Height * (double)Height) * w));
-                            g.SetClip(path);
-                            using (System.Drawing.Drawing2D.GraphicsPath c = new System.Drawing.Drawing2D.GraphicsPath())
-                            {
-                                c.AddEllipse(o.X - rr, o.Y - rr, rr * 2, rr * 2);
-                                g.SetClip(c, System.Drawing.Drawing2D.CombineMode.Intersect);
-                            }
-                            using (SolidBrush ab = new SolidBrush(Theme.Sel)) g.FillPath(ab, path);
-                            g.ResetClip();
-                        }
-                        else
-                        {
-                            // dissolving: must ALSO advance here (CurrentGrow), or Wipe stays at its
-                            // stale value forever and the tab keeps its highlight - that was the bug
-                            float w = Math.Max(0f, Math.Min(1f, CurrentGrow()));
-                            int a = (int)(255 * w);
-                            if (a > 2)
-                                using (SolidBrush ab = new SolidBrush(Color.FromArgb(a, Theme.Sel))) g.FillPath(ab, path);
-                        }
-                    }
+                    graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    graphics.FillEllipse(surface, bounds);
+                    graphics.DrawEllipse(line, bounds);
                 }
                 else
-                    using (SolidBrush b = new SolidBrush(drawFill)) g.FillPath(b, path);
-                if (rippling)
                 {
-                    float rt = (Environment.TickCount - rippleT0) / (float)RippleMs;
-                    if (rt >= 1f) rippling = false;
-                    else
-                    {
-                        // the law: radius grows as r*sqrt(t) (fast burst, gentle landing) and the
-                        // alpha fades as 0.15*(1-t)^2 from the press point to the farthest corner
-                        float rr = rippleR * (float)Math.Sqrt(rt);
-                        int alpha = (int)(255 * 0.15f * (1f - rt) * (1f - rt));
-                        if (alpha > 0)
-                            using (SolidBrush rb = new SolidBrush(Color.FromArgb(alpha, Color.White)))
-                            {
-                                g.SetClip(path);
-                                g.FillEllipse(rb, rippleAt.X - rr, rippleAt.Y - rr, rr * 2, rr * 2);
-                                g.ResetClip();
-                            }
-                    }
+                    graphics.FillRectangle(surface, bounds);
+                    if (!nav) graphics.DrawRectangle(line, bounds);
                 }
-                if (Diff(curBorder, curFill) > 6)
-                    using (Pen pen = new Pen(drawBorder)) g.DrawPath(pen, path);
             }
-            Rectangle tr = r;
-            TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
-            if (LeftAlign)
+            if (nav && !string.IsNullOrEmpty(Text))
             {
-                int start = string.IsNullOrEmpty(Glyph) ? 12 : 39;
-                tr = new Rectangle(r.Left + start, r.Top, Math.Max(1, r.Width - start - 7), r.Height);
-                flags |= TextFormatFlags.Left;
-                if (Active && Kind == "nav")
-                {
-                    using (var rail = new SolidBrush(Tint.Shift(Theme.Accent, 41)))
-                        g.FillRectangle(rail, 2, 7, 3, Math.Max(1, r.Height - 14));
-                }
+                int length = TextRenderer.MeasureText(Text, Font).Width - 5;
+                int underline = Active ? length : (int)(length * hover);
+                if (underline > 0)
+                    using (var ink = new Pen(Theme.Text))
+                        graphics.DrawLine(ink, (Width - underline) / 2, Height - 6, (Width + underline) / 2, Height - 6);
             }
-            else flags |= TextFormatFlags.HorizontalCenter;
+
+            TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                TextFormatFlags.EndEllipsis | (LeftAlign ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter);
+            Rectangle textBounds = Rectangle.Inflate(bounds, -5, 0);
+            foreground = Tint.Mix(fill, foreground, Math.Max(0, Math.Min(1, TextOpacity * Opacity)));
+            if (nav && hot && string.IsNullOrEmpty(Glyph) && hover > 0 && hover < 1)
+            {
+                int travel = Math.Max(1, Font.Height);
+                graphics.SetClip(new Rectangle(0, (Height - travel) / 2, Width, travel));
+                TextRenderer.DrawText(graphics, Text, Font, new Rectangle(textBounds.X, textBounds.Y - (int)(travel * hover),
+                    textBounds.Width, textBounds.Height), foreground, flags | TextFormatFlags.PreserveGraphicsClipping);
+                textBounds.Y += (int)(travel * (1 - hover));
+                TextRenderer.DrawText(graphics, Text, Font, textBounds, foreground, flags | TextFormatFlags.PreserveGraphicsClipping);
+                graphics.ResetClip();
+            }
+            else TextRenderer.DrawText(graphics, Text, Font, textBounds, foreground, flags);
+
             if (!string.IsNullOrEmpty(Glyph))
-            {
-                var glyphBounds = LeftAlign ? new Rectangle(10, 0, 22, Height) : r;
-                TextRenderer.DrawText(g, Glyph, Theme.IconFont, glyphBounds, drawText,
+                TextRenderer.DrawText(graphics, Glyph, Theme.IconFont, bounds, foreground,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            }
-            TextRenderer.DrawText(g, Text, Font, tr, Fade(curText, TextOpacity * Opacity), flags);
             if (Focused && ShowFocusCues)
-                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(r, -4, -4), Theme.Muted, drawFill);
-
-            // repaint on the shared clock while anything is in motion; settle = leave the animating set
-            if (rippling || growing || Diff(curFill, fill) + Diff(curText, text) + Diff(curBorder, border) > 4) RunAnim();
-            else
-            {
-                animating.Remove(this);
-                if (animating.Count == 0) Anim.FrameDemand = false;   // loop winds down when idle
-            }
-        }
-
-        static Color Lerp(Color a, Color b, float t)
-        {
-            return Color.FromArgb(
-                (int)(a.R + (b.R - a.R) * t),
-                (int)(a.G + (b.G - a.G) * t),
-                (int)(a.B + (b.B - a.B) * t));
-        }
-
-        static Color Fade(Color c, float o)
-        {
-            if (o >= 0.999f) return c;
-            return Color.FromArgb((int)(Math.Max(0f, Math.Min(1f, o)) * 255f), c);
-        }
-
-        static int Diff(Color a, Color b)
-        {
-            return Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B);
-        }
-
-        void RunAnim()
-        {
-            animating.Add(this);
-            animUntil = Environment.TickCount + 1500;   // nothing animates longer than this; if a
-            Anim.FrameDemand = true;                    // settle is ever missed the loop still winds down
-            Anim.EnsureClock();                 // starts the shared frame loop on first need
-            if (frameHooked) return;
-            frameHooked = true;
-            Anim.Frame += delegate
-            {
-                // iterate a SNAPSHOT: ForceSettle removes from the set, and mutating a HashSet
-                // during enumeration throws (that exact crash took the app down)
-                RoundButton[] snap = new RoundButton[animating.Count];
-                animating.CopyTo(snap);
-                foreach (RoundButton b in snap)
-                {
-                    if (Environment.TickCount > b.animUntil) b.ForceSettle();
-                    else { b.Advance(); b.Invalidate(); }
-                }
-                if (animating.Count == 0) Anim.FrameDemand = false;
-            };
-        }
-
-        // failsafe settle: leaves the animating set even if the normal settle was never reached
-        internal void ForceSettle()
-        {
-            rippling = false;
-            if (growing) { Wipe = growTo; growing = false; }
-            animating.Remove(this);
-            Invalidate();
+                ControlPaint.DrawFocusRectangle(graphics, Rectangle.Inflate(bounds, -3, -3), Theme.Text, fill);
         }
     }
 
-    // A dropdown with CHECKBOXES: several options picked from one control (e.g. the graphics
-    // tweaks). The closed box looks like a DarkCombo and summarises the selection ("3 of 4");
-    // clicking opens a themed popup that slides in, toggles entries without closing, and closes
-    // on any click outside. Native combos cannot multi-select, which is why this one exists.
     public class MultiCombo : Control
     {
         public string[] Items = new string[0];
@@ -615,7 +453,7 @@ namespace RobloxMultiHub
     // Panel with softly rounded corners (the big cards of the window).
     public class RoundPanel : Panel
     {
-        public int Radius = 14;
+        public int Radius = 2;
         public bool GlassSurface;
 
         public RoundPanel()
@@ -631,7 +469,7 @@ namespace RobloxMultiHub
             if (Width < 4 || Height < 4) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Shapes.Round(r, Radius))
+            using (GraphicsPath path = Shapes.Round(r, Math.Max(1, Radius)))
             {
                 if (GlassSurface && Theme.Dark)
                 {
@@ -639,7 +477,7 @@ namespace RobloxMultiHub
                         g.FillPath(sheen, path);
                 }
                 else using (SolidBrush b = new SolidBrush(BackColor)) g.FillPath(b, path);
-                using (Pen pen = new Pen(Theme.Dark ? Tint.Shift(BackColor, 10) : Theme.Border)) g.DrawPath(pen, path);
+                using (Pen pen = new Pen(Theme.Border)) g.DrawPath(pen, path);
             }
         }
     }
@@ -736,7 +574,7 @@ namespace RobloxMultiHub
             if (Width < 6 || Height < 6) return;
             bool inset = (Tag as string) == "inset";
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Shapes.Round(r, 8))
+            using (GraphicsPath path = Shapes.Round(r, 2))
             {
                 using (SolidBrush b = new SolidBrush(inset ? Theme.Bg : Theme.Panel2)) g.FillPath(b, path);
                 using (Pen pen = new Pen(focused ? Theme.Accent : Theme.Border)) g.DrawPath(pen, path);

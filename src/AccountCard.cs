@@ -110,15 +110,20 @@ namespace RobloxMultiHub
             g.Clear(!CornerColor.IsEmpty ? CornerColor : (Parent != null ? Parent.BackColor : Theme.Panel));
             if (Width < 4 || Height < 4) return;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            Color a = Enabled ? (From.IsEmpty ? Tint.Shift(Theme.Accent, 13) : From) : Theme.Border;
-            Color b = Enabled ? (To.IsEmpty ? Theme.Accent : To) : Theme.Border;
-            if (hover && Enabled) { a = Lighten(a); b = Lighten(b); }
-            using (GraphicsPath path = Shapes.Round(r, 9))
+            Color a = Enabled ? (From.IsEmpty ? Theme.Text : From) : Theme.Border;
+            Color b = Enabled ? (To.IsEmpty ? Theme.Text : To) : Theme.Border;
+            bool reversed = hover && Enabled && From.IsEmpty;
+            if (reversed) a = b = Theme.Bg;
+            else if (hover && Enabled) { a = Lighten(a); b = Lighten(b); }
+            using (GraphicsPath path = Shapes.Round(r, 1))
             using (LinearGradientBrush br = new LinearGradientBrush(r, a, b, LinearGradientMode.Horizontal))
             {
                 g.FillPath(br, path);
             }
-            TextRenderer.DrawText(g, Text, Font, r, Enabled ? Color.White : Theme.Muted,
+            if (reversed)
+                using (var border = new Pen(Theme.Text)) g.DrawRectangle(border, r);
+            Color text = !Enabled ? Theme.Muted : From.IsEmpty ? (reversed ? Theme.Text : Theme.Bg) : Color.White;
+            TextRenderer.DrawText(g, Text, Font, r, text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
     }

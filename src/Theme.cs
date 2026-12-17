@@ -16,7 +16,7 @@ namespace RobloxMultiHub
         public static Color Purple = Color.FromArgb(165, 105, 230);
 
         static readonly string Typeface = FindTypeface();
-        public static readonly Font Base = new Font(Typeface, 9.75F);
+        public static readonly Font Base = new Font(Typeface, 10.25F);
         public static readonly Font IconFont = new Font("Segoe MDL2 Assets", 11F);
 
         static string FindTypeface()
@@ -24,9 +24,11 @@ namespace RobloxMultiHub
             using (var variable = new Font("Segoe UI Variable Text", 9F))
                 return variable.Name == "Segoe UI Variable Text" ? variable.Name : "Segoe UI";
         }
-        public static readonly Font Bold = new Font(Typeface, 9.75F, FontStyle.Bold);
+        public static readonly Font Bold = new Font(Typeface, 10.25F, FontStyle.Bold);
         public static readonly Font Small = new Font(Typeface, 9F);
-        public static readonly Font Big = new Font(Typeface, 17F, FontStyle.Bold);
+        public static readonly Font Big = new Font(Typeface, 19F, FontStyle.Bold);
+        public static readonly Font Editorial = new Font(Typeface, 37F, FontStyle.Bold);
+        public static readonly Font Metadata = new Font("Cascadia Code", 9F);
         public static readonly Font Mono = new Font("Consolas", 8.5F);
         public static readonly Font Stat = new Font(Typeface, 14F, FontStyle.Bold);
         public static readonly Font CardName = new Font(Typeface, 10.5F, FontStyle.Bold);
@@ -49,27 +51,16 @@ namespace RobloxMultiHub
         public static void Set(bool dark)
         {
             Dark = dark;
-            Accent = DarkSwatch(Store.Settings.DarkAccent);
-            if (dark)
-            {
-                Bg = Color.FromArgb(13, 13, 19);
-                Panel = Color.FromArgb(23, 22, 32);
-                Panel2 = Color.FromArgb(32, 30, 45);
-                Border = Color.FromArgb(54, 50, 69);
-                Text = Color.FromArgb(239, 237, 247);
-                Muted = Color.FromArgb(172, 168, 190);
-                Sel = Color.FromArgb((Accent.R + Panel.R) / 2, (Accent.G + Panel.G) / 2, (Accent.B + Panel.B) / 2);
-            }
-            else
-            {
-                Bg = Color.FromArgb(238, 240, 245);
-                Panel = Color.White;
-                Panel2 = Color.FromArgb(246, 247, 250);
-                Border = Color.FromArgb(205, 210, 220);
-                Text = Color.FromArgb(28, 31, 38);
-                Muted = Color.FromArgb(98, 106, 124);
-                Sel = Color.FromArgb(212, 221, 255);
-            }
+            Bg = dark ? Color.Black : Color.White;
+            Panel = Bg;
+            Panel2 = dark ? Color.FromArgb(11, 11, 11) : Color.FromArgb(245, 245, 245);
+            Border = dark ? Color.FromArgb(48, 48, 48) : Color.FromArgb(214, 214, 214);
+            Text = dark ? Color.White : Color.Black;
+            Muted = dark ? Color.FromArgb(176, 176, 176) : Color.FromArgb(89, 89, 89);
+            Sel = dark ? Color.FromArgb(28, 28, 28) : Color.FromArgb(231, 231, 231);
+            Accent = Text;
+            Info = Muted;
+            Purple = Muted;
         }
 
         // Recursively paints a control tree. Controls carry a role in Tag: "card", "muted", "section", "inset", "rows" ...
@@ -398,7 +389,7 @@ namespace RobloxMultiHub
 
         public readonly Panel Host;
         public int Y = 20;
-        public const int PadX = 24;
+        public const int PadX = 32;
 
         public PageBuilder(Panel host, int width)
         {
@@ -407,6 +398,12 @@ namespace RobloxMultiHub
             Host.AutoScroll = true;
             Host.SizeChanged += delegate { Reflow(); };
             Host.HandleCreated += delegate { Reflow(); };
+            Host.VisibleChanged += delegate
+            {
+                if (!Host.Visible || !Host.IsHandleCreated) return;
+                Reflow();
+                Host.BeginInvoke(new Action(Reflow));
+            };
             Reflow();
         }
 
@@ -449,11 +446,11 @@ namespace RobloxMultiHub
 
         public void Title(string title, string subtitle)
         {
-            Label heading = Ui.Lbl(Lang.T(title), "title");
+            var heading = new EditorialTitle(Lang.T(title).Replace("&&", "&"));
             Register(delegate
             {
                 Move(heading, left, Y);
-                Y += heading.Height + 8;
+                Y += heading.Height + 12;
             }, heading);
             if (!string.IsNullOrEmpty(subtitle)) Note(subtitle);
         }
@@ -461,15 +458,16 @@ namespace RobloxMultiHub
         public void Section(string text)
         {
             var label = Ui.Lbl(Lang.T(text), "section");
+            label.Font = Theme.Metadata;
             var line = new Panel { Tag = "line", Height = 1 };
             Register(delegate
             {
-                Y += 19;
+                Y += 28;
                 line.Width = contentWidth;
                 Move(line, left, Y);
                 Y += 13;
                 Move(label, left, Y);
-                Y += label.Height + 12;
+                Y += label.Height + 18;
             }, label, line);
         }
 
@@ -517,12 +515,12 @@ namespace RobloxMultiHub
                     int width = Math.Max(1, Math.Min(preferred[index], contentWidth));
                     if (!control.AutoSize)
                     {
-                        control.MaximumSize = new Size(contentWidth, 0);
+                        control.MaximumSize = new Size(contentWidth, 10000);
                         control.Width = width;
                     }
                     else if (control is Label || control is CheckBox || control is RadioButton)
                     {
-                        control.MaximumSize = new Size(contentWidth, 0);
+                        control.MaximumSize = new Size(contentWidth, 10000);
                     }
                     if (line.Count > 0 && x + control.Width > contentWidth) flush();
                     line.Add(control);
