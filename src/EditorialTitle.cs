@@ -29,7 +29,7 @@ namespace RobloxMultiHub
                 if (heading == null) { RevealIn(child); continue; }
                 if (!SystemInformation.IsMenuAnimationEnabled) continue;
                 heading.reveal = 0;
-                Anim.Go(heading, 440, delegate(float progress)
+                Anim.Go(heading, 325, delegate(float progress)
                 {
                     if (heading.IsDisposed) return;
                     heading.reveal = progress;

@@ -65,7 +65,7 @@ namespace RobloxMultiHub
         {
             Instance instance = SessionInstance(account);
             if (instance == null || instance.Spec == null) return;
-            if (MessageBox.Show(this, "Close " + AppState.Name(account) + " and leave its Roblox session? You can try to rejoin later.",
+            if (GlassPrompt.Show(this, "Close " + AppState.Name(account) + " and leave its Roblox session? You can try to rejoin later.",
                 "Close for later", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             SaveClosedSession(account, instance);
             StopAccount(account);
@@ -92,7 +92,7 @@ namespace RobloxMultiHub
         {
             Instance instance = SessionInstance(account);
             if (launching || instance == null || instance.Spec == null) return;
-            if (MessageBox.Show(this, "Leave and try to rejoin " + AppState.Name(account) + "'s current destination?",
+            if (GlassPrompt.Show(this, "Leave and try to rejoin " + AppState.Name(account) + "'s current destination?",
                 "Restart session", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             SaveClosedSession(account, instance);
             StopAccount(account);

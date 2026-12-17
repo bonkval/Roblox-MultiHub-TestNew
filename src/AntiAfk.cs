@@ -34,7 +34,7 @@ namespace RobloxMultiHub
                 AddLog("Launch a known Roblox game before calibrating its chat button.");
                 return;
             }
-            if (System.Windows.Forms.MessageBox.Show(this,
+            if (GlassPrompt.Show(this,
                 "Keep this client at the size you will use while away. Click OK, then hover over the chat toggle icon in the Roblox window for four seconds. No click is needed.",
                 "Calibrate chat toggle", System.Windows.Forms.MessageBoxButtons.OKCancel) != System.Windows.Forms.DialogResult.OK) return;
             calibratingChat = true;

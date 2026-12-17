@@ -17,16 +17,25 @@ namespace RobloxMultiHub
         void FitSessionColumns()
         {
             if (sessionRows == null || sessionRows.Columns.Count != 7) return;
-            int width = Math.Max(100, sessionRows.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 3);
+            bool needsScrollbar = sessionRows.Items.Count * 37 + 28 >= sessionRows.ClientSize.Height;
+            int reserve = needsScrollbar ? SystemInformation.VerticalScrollBarWidth : 0;
+            int width = Math.Max(100, sessionRows.Width - reserve);
             bool compact = sessionCompact.Checked;
-            int cpu = compact || width < 560 ? 0 : 62;
-            int uptime = width < 500 ? 0 : 76;
-            int ram = width < 350 ? 0 : 76;
-            int idle = width < 420 ? 0 : 83;
-            int state = Math.Min(125, Math.Max(75, width / 6));
-            int flexible = Math.Max(1, width - cpu - uptime - ram - idle - state);
-            int name = Math.Min(217, Math.Max(1, flexible * 45 / 100));
-            int[] sizes = { name, Math.Max(1, flexible - name), state, cpu, ram, uptime, idle };
+            double[] weights = { .24, .28, .14, .07, .09, .09, .09 };
+            if (compact || width < 625) weights[3] = 0;
+            if (width < 490) weights[5] = 0;
+            if (width < 420) weights[6] = 0;
+            if (width < 350) weights[4] = 0;
+            double total = 0;
+            foreach (double weight in weights) total += weight;
+            var sizes = new int[weights.Length];
+            int remainder = width;
+            for (int i = 0; i < weights.Length; i++)
+            {
+                sizes[i] = (int)(width * weights[i] / total);
+                remainder -= sizes[i];
+            }
+            sizes[1] += remainder;
             for (int index = 0; index < sizes.Length; index++)
                 if (sessionRows.Columns[index].Width != sizes[index]) sessionRows.Columns[index].Width = sizes[index];
         }
@@ -46,16 +55,13 @@ namespace RobloxMultiHub
         {
             var graphics = e.Graphics;
             graphics.Clear(Theme.Panel);
-            int row = Math.Max(27, Theme.Base.Height + 9);
-            using (var alt = new SolidBrush(Tint.Mix(Theme.Panel, Theme.Panel2, 0.44f)))
-                for (int y = row; y < Height; y += row * 2) graphics.FillRectangle(alt, 0, y, Width, row);
             if (Height < 85 || Width < 120) return;
 
             int center = Width / 2;
             int top = Math.Max(12, Height / 2 - 58);
             var icon = new Rectangle(center - 24, top, 48, 41);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath tile = Shapes.Round(icon, 9))
+            using (GraphicsPath tile = Shapes.Round(icon, 13))
             using (var fill = new SolidBrush(Theme.Panel2))
             using (var edge = new Pen(Theme.Border))
             {

@@ -197,5 +197,46 @@ try {
  if ($store::Settings.Theme -eq $originalTheme) { throw 'Portfolio header theme button did not switch the app theme' }
  $themeButton.PerformClick()
  if ($store::Settings.Theme -ne $originalTheme) { throw 'Portfolio header theme button did not restore the theme' }
+ $null=$navigate.Invoke($layoutForm,[object[]]@('Sessions'))
+ [Windows.Forms.Application]::DoEvents()
+ $groups=$formType.GetField('sessionGroups',$flags).GetValue($layoutForm)
+ $groups.GetType().GetMethod('OpenChoices',$flags).Invoke($groups,$null)
+ $popup=$groups.GetType().GetField('popup',$flags).GetValue($groups)
+ if (!$popup.Visible) { throw 'Custom group dropdown did not open' }
+ $choices=$popup.Items[0].Control
+ $choices.SelectedIndex=1
+ $key = [Windows.Forms.KeyEventArgs]::new([Windows.Forms.Keys]::Enter)
+ $choices.GetType().GetMethod('OnKeyDown',$flags).Invoke($choices,[object[]]@($key))
+ if ($groups.SelectedIndex -ne 1) { throw 'Keyboard selection in the custom dropdown did not work' }
+
+ $null=$navigate.Invoke($layoutForm,[object[]]@('Layout'))
+ [Windows.Forms.Application]::DoEvents()
+ $number=$formType.GetField('numGap',$flags).GetValue($layoutForm)
+ $stepper=$number.GetType().GetField('stepper',$flags).GetValue($number)
+ $value=$number.Value
+ $click=[Windows.Forms.MouseEventArgs]::new([Windows.Forms.MouseButtons]::Left,1,8,2,0)
+ $stepper.GetType().GetMethod('OnMouseDown',$flags).Invoke($stepper,[object[]]@($click))
+ if ($number.Value -ne $value+1) { throw 'The custom stepper did not update the value' }
+
+ $promptType=$assembly.GetType('RobloxMultiHub.GlassPrompt')
+ $prompt=$promptType.GetMethod('Show',[Reflection.BindingFlags]'Static, NonPublic',$null,
+   [type[]]@([Windows.Forms.IWin32Window],[string],[string],[Windows.Forms.MessageBoxButtons],[Windows.Forms.MessageBoxIcon]),$null)
+ $timer=[Windows.Forms.Timer]::new()
+ try {
+  $timer.Interval=50
+  $timer.Add_Tick({
+    foreach ($open in [Windows.Forms.Application]::OpenForms) {
+      if ($open.Text -eq 'Glass prompt smoke test') {
+        $open.DialogResult=[Windows.Forms.DialogResult]::Cancel
+        break
+      }
+    }
+  })
+  $timer.Start()
+  $result=$prompt.Invoke($null,[object[]]@($layoutForm,'Test message','Glass prompt smoke test',
+    [Windows.Forms.MessageBoxButtons]::OKCancel,[Windows.Forms.MessageBoxIcon]::Question))
+  if ($result -ne [Windows.Forms.DialogResult]::Cancel) { throw 'The glass prompt did not return its dialog result' }
+ } finally { $timer.Dispose() }
+ 'PASS: custom dropdown keyboard selection, number stepper, and confirmation dialog'
  'PASS: first Servers visit, visible controls, maximized and restored page width, and theme switching'
 } finally { $layoutForm.Dispose() }

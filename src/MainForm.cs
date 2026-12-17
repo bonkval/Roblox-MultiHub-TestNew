@@ -164,7 +164,8 @@ namespace RobloxMultiHub
             RoundPanel topBar = new RoundPanel();
             topBar.Dock = DockStyle.Fill;
             topBar.Tag = "card";
-            topBar.Radius = 0;
+            topBar.Radius = 17;
+            topBar.GlassSurface = true;
             topBar.Margin = Padding.Empty;
             topBarRef = topBar;
             Label title = Ui.Lbl("ValMultiRBX", "title");
@@ -311,7 +312,7 @@ namespace RobloxMultiHub
             workspace.SizeChanged += delegate { LayoutWorkspace(); };
             body.Controls.Add(workspace, 0, 1);
 
-            leftHost = new RoundPanel();
+            leftHost = new RoundPanel { Radius = 17, GlassSurface = true };
             leftHost.Dock = DockStyle.Fill;
             leftHost.Tag = "card";
             leftHost.Padding = new Padding(8);
@@ -331,8 +332,9 @@ namespace RobloxMultiHub
             pageHost = new RoundPanel();
             pageHost.Dock = DockStyle.Fill;
             pageHost.Tag = "card";
-            ((RoundPanel)pageHost).Radius = 0;
-            pageHost.Padding = new Padding(1);
+            ((RoundPanel)pageHost).Radius = 18;
+            ((RoundPanel)pageHost).GlassSurface = true;
+            pageHost.Padding = new Padding(7);
             pageHost.Margin = Padding.Empty;
             rightTable.Controls.Add(pageHost, 0, 0);
 
@@ -639,7 +641,7 @@ namespace RobloxMultiHub
             pageHost.Controls.Add(cover);
             cover.BringToFront();
             EditorialTitle.RevealIn(page);
-            Anim.Go(this, 360, delegate(float progress)
+            Anim.Go(this, 235, delegate(float progress)
             {
                 if (cover.IsDisposed) return;
                 cover.SetBounds(0, 0, pageHost.ClientSize.Width, (int)(pageHost.ClientSize.Height * (1 - progress)));
@@ -912,7 +914,7 @@ namespace RobloxMultiHub
                 + "Please know: Roblox's anti-cheat team has said that running multiple clients may be treated as abusive behaviour, "
                 + "and Roblox can change the client at any time. You use this at your own risk, with your own accounts.\r\n\r\n"
                 + "Turn multi-instance ON now?  (You can change this any time in Settings.)";
-            DialogResult r = MessageBox.Show(this, msg, "ValMultiRBX - first run", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            DialogResult r = GlassPrompt.Show(this, msg, "ValMultiRBX - first run", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             Store.Settings.FirstRunDone = true;
             Store.Settings.MultiInstance = r == DialogResult.Yes;
             Store.SaveSettings();
@@ -1909,7 +1911,7 @@ namespace RobloxMultiHub
                 d.Filter = "Text / JSON files|*.txt;*.json;*.csv;*.log|All files|*.*";
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 try { AddFromText(File.ReadAllText(d.FileName)); }
-                catch (Exception ex) { MessageBox.Show(this, "Could not read that file: " + ex.Message); }
+                catch (Exception ex) { GlassPrompt.Show(this, "Could not read that file: " + ex.Message); }
             }
         }
 
@@ -1918,7 +1920,7 @@ namespace RobloxMultiHub
             List<string> cookies = Util.ExtractCookies(raw);
             if (cookies.Count == 0)
             {
-                MessageBox.Show(this, "No Roblox cookies were found in that text.\r\nA cookie starts with  _|WARNING:-DO-NOT-SHARE-THIS...", "ValMultiRBX");
+                GlassPrompt.Show(this, "No Roblox cookies were found in that text.\r\nA cookie starts with  _|WARNING:-DO-NOT-SHARE-THIS...", "ValMultiRBX");
                 return;
             }
             int ok = 0;
@@ -1983,7 +1985,7 @@ namespace RobloxMultiHub
             List<Account> sel = SelectedAccounts();
             if (sel.Count == 0) return;
             string msg = sel.Count == 1 ? "Remove account '" + AppState.Name(sel[0]) + "' from this app?" : "Remove " + sel.Count + " accounts from this app?";
-            if (MessageBox.Show(this, msg + "\r\n(The Roblox account itself is not touched.)", "Remove", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (GlassPrompt.Show(this, msg + "\r\n(The Roblox account itself is not touched.)", "Remove", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             foreach (Account a in sel) Store.Accounts.Remove(a);
             Store.RenumberOrder();
             Store.SaveAccounts();

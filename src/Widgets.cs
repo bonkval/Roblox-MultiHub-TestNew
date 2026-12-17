@@ -42,7 +42,7 @@ namespace RobloxMultiHub
             FlatAppearance.BorderSize = 0;
             Cursor = Cursors.Hand;
             Font = Theme.Base;
-            Height = 34;
+            Height = 35;
         }
 
         public void FitText(int minimum)
@@ -115,27 +115,15 @@ namespace RobloxMultiHub
             }
             if (pressed) fill = Theme.Sel;
             if (!Enabled) { fill = paper; foreground = Theme.Muted; edge = Theme.Border; }
-            using (var surface = new SolidBrush(fill))
-            using (var line = new Pen(edge))
-            {
-                if (theme)
-                {
-                    graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    graphics.FillEllipse(surface, bounds);
-                    graphics.DrawEllipse(line, bounds);
-                }
-                else
-                {
-                    graphics.FillRectangle(surface, bounds);
-                    if (!nav) graphics.DrawRectangle(line, bounds);
-                }
-            }
+            if (!nav || hover > .02f || Active)
+                GlassDrawing.Surface(graphics, bounds, theme ? bounds.Height / 2 : 10,
+                    nav ? Tint.Mix(paper, Theme.Sel, Active ? 1 : hover) : fill, edge, (Enabled ? hover : 0) * .42f);
             if (nav && !string.IsNullOrEmpty(Text))
             {
                 int length = TextRenderer.MeasureText(Text, Font).Width - 5;
                 int underline = Active ? length : (int)(length * hover);
                 if (underline > 0)
-                    using (var ink = new Pen(Theme.Text))
+                    using (var ink = new Pen(GlassDrawing.Highlight))
                         graphics.DrawLine(ink, (Width - underline) / 2, Height - 6, (Width + underline) / 2, Height - 6);
             }
 
@@ -360,13 +348,14 @@ namespace RobloxMultiHub
     public class DarkCombo : ComboBox
     {
         bool hover;
+        ToolStripDropDown popup;
 
         public DarkCombo()
         {
             DrawMode = DrawMode.OwnerDrawFixed;
             DropDownStyle = ComboBoxStyle.DropDownList;
             FlatStyle = FlatStyle.Flat;
-            ItemHeight = 22;
+            ItemHeight = 28;
             Font = Theme.Base;
             BackColor = Theme.Panel2;             // the typing area is drawn by Windows from these
             ForeColor = Theme.Text;
@@ -396,64 +385,145 @@ namespace RobloxMultiHub
         {
             if (e.Index < 0) return;
             bool hot = (e.State & DrawItemState.Selected) != 0;
-            using (SolidBrush b = new SolidBrush(hot ? Theme.Accent : Theme.Panel2)) e.Graphics.FillRectangle(b, e.Bounds);
+            using (SolidBrush b = new SolidBrush(hot ? Theme.Sel : Theme.Panel2)) e.Graphics.FillRectangle(b, e.Bounds);
             string text = GetItemText(Items[e.Index]);
             TextRenderer.DrawText(e.Graphics, text, Font, new Rectangle(e.Bounds.Left + 8, e.Bounds.Top, e.Bounds.Width - 12, e.Bounds.Height),
-                hot ? Color.White : Theme.Text,
+                Theme.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
 
-        protected override void WndProc(ref Message m)
+        protected override bool ProcessCmdKey(ref Message message, Keys keyData)
         {
-            base.WndProc(ref m);
-            if (m.Msg == 0x000F) PaintBox();     // WM_PAINT: draw our own look over the system one
+            if (DropDownStyle == ComboBoxStyle.DropDownList && (keyData == Keys.F4 || keyData == (Keys.Alt | Keys.Down) || keyData == Keys.Space))
+            {
+                OpenChoices();
+                return true;
+            }
+            return base.ProcessCmdKey(ref message, keyData);
         }
 
-        void PaintBox()
+        protected override void WndProc(ref Message message)
         {
-            if (!IsHandleCreated || Width < 24 || Height < 12) return;
-            try
+            if (Enabled && DropDownStyle == ComboBoxStyle.DropDownList && message.Msg == 0x0201)
             {
-                using (Graphics g = Graphics.FromHwnd(Handle))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    bool list = DropDownStyle == ComboBoxStyle.DropDownList;
-                    Color outer = Parent != null ? Parent.BackColor : Theme.Panel;
-                    Color edge = (Focused || hover) ? Theme.Accent : Theme.Border;
-                    Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-                    if (list)
-                    {
-                        g.Clear(outer);
-                        using (GraphicsPath path = Shapes.Round(r, 8))
-                        {
-                            using (SolidBrush b = new SolidBrush(Theme.Panel2)) g.FillPath(b, path);
-                            using (Pen pen = new Pen(edge)) g.DrawPath(pen, path);
-                        }
-                        TextRenderer.DrawText(g, Text, Font, new Rectangle(10, 0, Width - 34, Height), Enabled ? Theme.Text : Theme.Muted,
-                            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                    }
-                    else
-                    {
-                        using (SolidBrush b = new SolidBrush(Theme.Panel2)) g.FillRectangle(b, Width - 26, 1, 25, Height - 2);
-                        using (Pen pen = new Pen(edge)) g.DrawRectangle(pen, r);
-                    }
-                    int cx = Width - 16;
-                    int cy = Height / 2;
-                    using (Pen arrow = new Pen(Theme.Muted, 1.8f))
-                        g.DrawLines(arrow, new Point[] { new Point(cx - 4, cy - 2), new Point(cx, cy + 2), new Point(cx + 4, cy - 2) });
-                }
+                Focus();
+                OpenChoices();
+                return;
             }
-            catch (Exception) { }
+            base.WndProc(ref message);
+            if (message.Msg == 0x000F && IsHandleCreated)
+            {
+                using (Graphics graphics = Graphics.FromHwnd(Handle)) PaintBox(graphics);
+            }
+            else if ((message.Msg == 0x0317 || message.Msg == 0x0318) && message.WParam != IntPtr.Zero)
+            {
+                using (Graphics graphics = Graphics.FromHdc(message.WParam)) PaintBox(graphics);
+            }
+        }
+
+        void OpenChoices()
+        {
+            if (popup != null) { popup.Close(); return; }
+            OnDropDown(EventArgs.Empty);
+            if (Items.Count == 0) return;
+            var choices = new ListBox
+            {
+                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 32, BorderStyle = BorderStyle.None,
+                IntegralHeight = false, BackColor = Theme.Panel2, ForeColor = Theme.Text, Font = Font,
+                AccessibleName = AccessibleName ?? "Choices"
+            };
+            foreach (object item in Items) choices.Items.Add(GetItemText(item));
+            choices.SelectedIndex = Math.Max(0, SelectedIndex);
+            choices.DrawItem += delegate(object sender, DrawItemEventArgs args)
+            {
+                if (args.Index < 0) return;
+                using (var fill = new SolidBrush(Theme.Panel2)) args.Graphics.FillRectangle(fill, args.Bounds);
+                if ((args.State & DrawItemState.Selected) != 0)
+                    GlassDrawing.Surface(args.Graphics, Rectangle.Inflate(args.Bounds, -2, -1), 8, Theme.Sel, Theme.Border, .12f);
+                TextRenderer.DrawText(args.Graphics, Convert.ToString(choices.Items[args.Index]), Font,
+                    Rectangle.Inflate(args.Bounds, -10, 0), Theme.Text,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            };
+            var menu = new ToolStripDropDown
+            {
+                Padding = new Padding(5), BackColor = Theme.Panel2, ForeColor = Theme.Text, AutoSize = true,
+                Renderer = new ToolStripProfessionalRenderer(new DarkColors())
+            };
+            int width = Math.Max(Width - 10, 135);
+            var host = new ToolStripControlHost(choices)
+            {
+                AutoSize = false, Margin = Padding.Empty, Padding = Padding.Empty,
+                Size = new Size(width, Math.Min(9, Items.Count) * choices.ItemHeight)
+            };
+            menu.Items.Add(host);
+            popup = menu;
+            Action choose = delegate
+            {
+                if (choices.SelectedIndex >= 0 && choices.SelectedIndex < Items.Count)
+                {
+                    SelectedIndex = choices.SelectedIndex;
+                    OnSelectionChangeCommitted(EventArgs.Empty);
+                }
+                if (!menu.IsDisposed && menu.Visible) menu.Close();
+            };
+            choices.MouseUp += delegate(object sender, MouseEventArgs args)
+            {
+                if (args.Button == MouseButtons.Left && choices.IndexFromPoint(args.Location) >= 0) choose();
+            };
+            choices.KeyDown += delegate(object sender, KeyEventArgs args)
+            {
+                if (args.KeyCode == Keys.Enter) { args.SuppressKeyPress = true; choose(); }
+                if (args.KeyCode == Keys.Escape) { args.SuppressKeyPress = true; if (!menu.IsDisposed && menu.Visible) menu.Close(); }
+            };
+            menu.Closed += delegate
+            {
+                popup = null;
+                if (IsHandleCreated && !IsDisposed)
+                    BeginInvoke(new Action(delegate { menu.Dispose(); }));
+                else menu.Dispose();
+                if (!IsDisposed) { OnDropDownClosed(EventArgs.Empty); Invalidate(); }
+            };
+            menu.Show(this, new Point(0, Height + 3));
+            choices.Focus();
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && popup != null) popup.Close();
+            base.Dispose(disposing);
+        }
+
+        void PaintBox(Graphics graphics)
+        {
+            if (Width < 24 || Height < 12) return;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            bool list = DropDownStyle == ComboBoxStyle.DropDownList;
+            if (list)
+            {
+                using (var surround = new SolidBrush(Parent == null ? Theme.Panel : Parent.BackColor)) graphics.FillRectangle(surround, ClientRectangle);
+                GlassDrawing.Surface(graphics, ClientRectangle, 9, Theme.Panel2, GlassDrawing.Rim, Focused || hover || popup != null ? .50f : 0f);
+                TextRenderer.DrawText(graphics, Text, Font, new Rectangle(10, 0, Width - 34, Height), Enabled ? Theme.Text : Theme.Muted,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+            else
+            {
+                using (var fill = new SolidBrush(Theme.Panel2))
+                    graphics.FillRectangle(fill, Width - 27, 1, 26, Height - 2);
+                using (var border = new Pen(Focused || hover ? GlassDrawing.Highlight : GlassDrawing.Rim))
+                    graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+            }
+            GlassDrawing.Chevron(graphics, Width - 16, Height / 2, popup != null, Enabled ? Theme.Text : Theme.Muted);
         }
     }
 
     // Panel with softly rounded corners (the big cards of the window).
     public class RoundPanel : Panel
     {
-        public int Radius = 2;
+        public int Radius = 14;
         public bool GlassSurface;
 
         public RoundPanel()
@@ -469,15 +539,14 @@ namespace RobloxMultiHub
             if (Width < 4 || Height < 4) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Shapes.Round(r, Math.Max(1, Radius)))
+            if (GlassSurface) GlassDrawing.Surface(g, ClientRectangle, Radius, BackColor, GlassDrawing.Rim);
+            else
             {
-                if (GlassSurface && Theme.Dark)
+                using (GraphicsPath path = Shapes.Round(r, Math.Max(1, Radius)))
                 {
-                    using (var sheen = new LinearGradientBrush(r, Tint.Shift(BackColor, 5), Tint.Shift(BackColor, -3), 78f))
-                        g.FillPath(sheen, path);
+                    using (SolidBrush b = new SolidBrush(BackColor)) g.FillPath(b, path);
+                    using (Pen pen = new Pen(Theme.Border)) g.DrawPath(pen, path);
                 }
-                else using (SolidBrush b = new SolidBrush(BackColor)) g.FillPath(b, path);
-                using (Pen pen = new Pen(Theme.Border)) g.DrawPath(pen, path);
             }
         }
     }
@@ -511,7 +580,7 @@ namespace RobloxMultiHub
             tb.Font = Theme.Base;
             tb.HandleCreated += delegate { UpdateCue(); };
             Controls.Add(tb);
-            Height = 28;
+            Height = 34;
             tb.TextChanged += delegate { OnTextChanged(EventArgs.Empty); };
             tb.KeyDown += delegate(object s, KeyEventArgs e) { OnKeyDown(e); };
             tb.Enter += delegate { focused = true; Invalidate(); OnEnter(EventArgs.Empty); };
@@ -556,8 +625,8 @@ namespace RobloxMultiHub
 
         void LayoutInner()
         {
-            tb.Left = 10;
-            tb.Width = Math.Max(10, Width - 20);
+            tb.Left = 12;
+            tb.Width = Math.Max(10, Width - 24);
             tb.Top = Math.Max(0, (Height - tb.Height) / 2);
         }
 
@@ -572,13 +641,8 @@ namespace RobloxMultiHub
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Parent != null ? Parent.BackColor : Theme.Panel);
             if (Width < 6 || Height < 6) return;
-            bool inset = (Tag as string) == "inset";
-            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Shapes.Round(r, 2))
-            {
-                using (SolidBrush b = new SolidBrush(inset ? Theme.Bg : Theme.Panel2)) g.FillPath(b, path);
-                using (Pen pen = new Pen(focused ? Theme.Accent : Theme.Border)) g.DrawPath(pen, path);
-            }
+            Color fill = (Tag as string) == "inset" ? Theme.Bg : Theme.Panel2;
+            GlassDrawing.Surface(g, ClientRectangle, 9, fill, GlassDrawing.Rim, focused ? .67f : 0);
         }
     }
 

@@ -17,7 +17,7 @@ namespace RobloxMultiHub
             string settings = Path.Combine(legacy, "settings.json");
             if (!File.Exists(accounts) && !File.Exists(settings)) return true;
 
-            DialogResult choice = MessageBox.Show(
+            DialogResult choice = GlassPrompt.Show(
                 "Copy your existing MultiHub accounts, groups, presets, and window layout? Your original data will stay in its current folder.",
                 "ValMultiRBX first launch", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (choice != DialogResult.Yes) return choice == DialogResult.No;
@@ -29,7 +29,7 @@ namespace RobloxMultiHub
             }
             catch (Exception ex)
             {
-                MessageBox.Show("The import could not finish. Restart ValMultiRBX to try again.\r\n\r\n" + ex.Message,
+                GlassPrompt.Show("The import could not finish. Restart ValMultiRBX to try again.\r\n\r\n" + ex.Message,
                     "ValMultiRBX import", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }

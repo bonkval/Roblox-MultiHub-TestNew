@@ -137,7 +137,7 @@ namespace RobloxMultiHub
             string name = tbPresetName.Text.Trim();
             if (name.Length == 0) { AddLog("Type a name for the preset first."); tbPresetName.Focus(); return; }
             Preset old = FindPreset(name);
-            if (old != null && MessageBox.Show(this, "Replace the preset '" + old.Name + "' with what is running now?", "Save preset", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (old != null && GlassPrompt.Show(this, "Replace the preset '" + old.Name + "' with what is running now?", "Save preset", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Preset pr = CapturePreset(name);
             if (pr == null) return;
             if (old != null) Store.Settings.Presets[Store.Settings.Presets.IndexOf(old)] = pr;
@@ -170,10 +170,10 @@ namespace RobloxMultiHub
                 List<Account> sel = SelectedAccounts();
                 if (sel.Count == 0)
                 {
-                    MessageBox.Show(this, "Nothing launched by this app is running, and no accounts are selected.\r\n\r\nLaunch your accounts and arrange the windows first (or select the accounts you want in the preset), then save again.", "Save preset");
+                    GlassPrompt.Show(this, "Nothing launched by this app is running, and no accounts are selected.\r\n\r\nLaunch your accounts and arrange the windows first (or select the accounts you want in the preset), then save again.", "Save preset");
                     return null;
                 }
-                if (MessageBox.Show(this, "Nothing launched by this app is running right now.\r\n\r\nSave the " + sel.Count + " selected account(s) with their own game (or the Launch page)? Their windows will be arranged with the grid when the preset runs.", "Save preset", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return null;
+                if (GlassPrompt.Show(this, "Nothing launched by this app is running right now.\r\n\r\nSave the " + sel.Count + " selected account(s) with their own game (or the Launch page)? Their windows will be arranged with the grid when the preset runs.", "Save preset", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return null;
                 foreach (Account a in sel)
                 {
                     PresetEntry e = new PresetEntry();
@@ -239,7 +239,7 @@ namespace RobloxMultiHub
         {
             Preset sel = SelectedPreset();
             if (sel == null) { AddLog("Select a preset in the list first."); return; }
-            if (MessageBox.Show(this, "Delete the preset '" + sel.Name + "'?\r\n(Accounts and windows are not touched.)", "Delete preset", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (GlassPrompt.Show(this, "Delete the preset '" + sel.Name + "'?\r\n(Accounts and windows are not touched.)", "Delete preset", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             Store.Settings.Presets.Remove(sel);
             if (Store.Settings.StartupPreset == sel.Name) Store.Settings.StartupPreset = "";
             Store.SaveSettings();

@@ -85,7 +85,7 @@ namespace RobloxMultiHub
             p.Row(lblStatus);
 
             p.Section("Playback");
-            numSpeed = new NumericUpDown();
+            numSpeed = new GlassNumberBox();
             numSpeed.DecimalPlaces = 2;
             numSpeed.Increment = 0.25M;
             numSpeed.Minimum = 0.1M;
@@ -346,7 +346,7 @@ namespace RobloxMultiHub
                     S.LastFile = d.FileName;
                     Store.SaveSettings();
                 }
-                catch (Exception ex) { MessageBox.Show(this, "Could not open that file: " + ex.Message, "Macro recorder"); }
+                catch (Exception ex) { GlassPrompt.Show(this, "Could not open that file: " + ex.Message, "Macro recorder"); }
             }
             UpdateUi();
         }
@@ -370,7 +370,7 @@ namespace RobloxMultiHub
                     S.LastFile = d.FileName;
                     Store.SaveSettings();
                 }
-                catch (Exception ex) { MessageBox.Show(this, "Could not save: " + ex.Message, "Macro recorder"); return false; }
+                catch (Exception ex) { GlassPrompt.Show(this, "Could not save: " + ex.Message, "Macro recorder"); return false; }
             }
             UpdateUi();
             return true;
@@ -379,7 +379,7 @@ namespace RobloxMultiHub
         // false = the user cancelled
         bool AskSave()
         {
-            DialogResult r = MessageBox.Show(this, "Save the current recording first?", "Macro recorder", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            DialogResult r = GlassPrompt.Show(this, "Save the current recording first?", "Macro recorder", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) return false;
             if (r == DialogResult.Yes) return SaveFile();
             dirty = false;

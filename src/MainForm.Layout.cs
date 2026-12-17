@@ -595,7 +595,7 @@ namespace RobloxMultiHub
 
         void CloseAllRoblox()
         {
-            if (MessageBox.Show(this, "Close every running Roblox window and process?", "Close all Roblox", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (GlassPrompt.Show(this, "Close every running Roblox window and process?", "Close all Roblox", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             int n = Launcher.KillAllRoblox();
             AddLog("Closed " + n + " Roblox process(es).");
             RefreshWindowList();

@@ -19,7 +19,7 @@ namespace RobloxMultiHub
                 MinimizeBox = false,
                 MaximizeBox = false
             })
-            using (var grid = new DataGridView
+            using (var grid = new GlassReviewGrid
             {
                 Dock = DockStyle.Fill,
                 AllowUserToAddRows = false,
@@ -41,7 +41,7 @@ namespace RobloxMultiHub
                 grid.Columns.Add("target", "Destination");
                 grid.Columns.Add("status", "Status");
                 grid.Columns.Add("override", "New Place ID (optional)");
-                grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "include", HeaderText = "Launch", FillWeight = 55 });
+                grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "include", HeaderText = "Launch", FillWeight = 55, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter } });
                 for (int column = 0; column < 3; column++) grid.Columns[column].ReadOnly = true;
                 foreach (DataGridViewColumn column in grid.Columns) column.SortMode = DataGridViewColumnSortMode.NotSortable;
 
@@ -99,6 +99,7 @@ namespace RobloxMultiHub
                     RefreshAccountList();
                     refresh();
                 };
+                dialog.Padding = new Padding(16);
                 dialog.Controls.Add(grid);
                 dialog.Controls.Add(footer);
                 dialog.CancelButton = cancel;

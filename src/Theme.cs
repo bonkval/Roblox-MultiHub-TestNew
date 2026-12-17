@@ -51,13 +51,13 @@ namespace RobloxMultiHub
         public static void Set(bool dark)
         {
             Dark = dark;
-            Bg = dark ? Color.Black : Color.White;
-            Panel = Bg;
-            Panel2 = dark ? Color.FromArgb(11, 11, 11) : Color.FromArgb(245, 245, 245);
-            Border = dark ? Color.FromArgb(48, 48, 48) : Color.FromArgb(214, 214, 214);
-            Text = dark ? Color.White : Color.Black;
-            Muted = dark ? Color.FromArgb(176, 176, 176) : Color.FromArgb(89, 89, 89);
-            Sel = dark ? Color.FromArgb(28, 28, 28) : Color.FromArgb(231, 231, 231);
+            Bg = dark ? Color.FromArgb(9, 11, 16) : Color.FromArgb(244, 246, 251);
+            Panel = dark ? Color.FromArgb(16, 19, 27) : Color.FromArgb(252, 253, 255);
+            Panel2 = dark ? Color.FromArgb(25, 29, 40) : Color.FromArgb(236, 240, 249);
+            Border = dark ? Color.FromArgb(46, 51, 67) : Color.FromArgb(210, 216, 229);
+            Text = dark ? Color.FromArgb(243, 245, 252) : Color.FromArgb(23, 28, 43);
+            Muted = dark ? Color.FromArgb(174, 184, 207) : Color.FromArgb(70, 81, 111);
+            Sel = dark ? Color.FromArgb(36, 43, 65) : Color.FromArgb(223, 232, 252);
             Accent = Text;
             Info = Muted;
             Purple = Muted;
@@ -101,7 +101,7 @@ namespace RobloxMultiHub
             {
                 c.BackColor = tag == "log" ? Panel : Panel2;
                 c.ForeColor = Text;
-                if (!(c.Parent is NumericUpDown)) ((TextBox)c).BorderStyle = BorderStyle.FixedSingle;
+                ((TextBox)c).BorderStyle = BorderStyle.None;
             }
             else if (c is ComboBox)
             {
@@ -191,54 +191,106 @@ namespace RobloxMultiHub
         public override Color SeparatorLight { get { return Theme.Border; } }
     }
 
-    // Generic owner-drawn look for the simple lists on the pages.
     public static class ListStyle
     {
-        public static void Attach(ListView lv)
+        public static void Attach(ListView list)
         {
-            lv.View = View.Details;
-            lv.FullRowSelect = true;
-            lv.HideSelection = false;
-            lv.OwnerDraw = true;
-            lv.HeaderStyle = ColumnHeaderStyle.Nonclickable;
-            lv.DrawColumnHeader += DrawHeader;
-            lv.DrawItem += delegate(object s, DrawListViewItemEventArgs e) { };
-            lv.DrawSubItem += DrawSub;
-            lv.ClientSizeChanged += delegate { FitLast(lv); };
-            lv.HandleCreated += delegate { FitLast(lv); };
+            list.View = View.Details;
+            list.FullRowSelect = true;
+            list.HideSelection = false;
+            list.OwnerDraw = true;
+            list.GridLines = false;
+            list.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+            list.BackColor = Theme.Panel;
+            var rowHeight = new ImageList { ImageSize = new Size(1, 37), ColorDepth = ColorDepth.Depth32Bit };
+            rowHeight.Images.Add(new Bitmap(1, 37));
+            list.SmallImageList = rowHeight;
+            list.Disposed += delegate { rowHeight.Dispose(); };
+            list.DrawColumnHeader += DrawHeader;
+            list.DrawSubItem += DrawCell;
+            int hovered = -1;
+            list.DrawItem += delegate(object sender, DrawListViewItemEventArgs e)
+            {
+                using (var fill = new SolidBrush(list.BackColor)) e.Graphics.FillRectangle(fill, e.Bounds);
+                bool selected = e.Item.Selected;
+                int hot = hovered;
+                Rectangle row = Rectangle.Inflate(e.Bounds, -4, -2);
+                if (selected || e.ItemIndex == hot)
+                    GlassDrawing.Surface(e.Graphics, row, 10, selected ? Theme.Sel : Theme.Panel2, selected ? GlassDrawing.Rim : Theme.Border, selected ? .25f : 0);
+                else
+                    using (var line = new Pen(Theme.Border))
+                        e.Graphics.DrawLine(line, row.Left + 8, row.Bottom, row.Right - 8, row.Bottom);
+            };
+            list.MouseMove += delegate(object sender, MouseEventArgs e)
+            {
+                ListViewItem item = list.GetItemAt(e.X, e.Y);
+                int next = item == null ? -1 : item.Index;
+                if (hovered == next) return;
+                hovered = next;
+                list.Invalidate();
+            };
+            list.MouseLeave += delegate { hovered = -1; list.Invalidate(); };
+            if (list.Name == "SessionsTable") return;
+            int[] ideal = new int[list.Columns.Count];
+            for (int i = 0; i < ideal.Length; i++) ideal[i] = list.Columns[i].Width;
+            Action fit = delegate { FitColumns(list, ideal); };
+            list.ClientSizeChanged += delegate { fit(); };
+            list.HandleCreated += delegate { fit(); };
         }
 
-        // The last column takes the remaining width, so no light header strip is left on the right.
-        static void FitLast(ListView lv)
+        static void FitColumns(ListView list, int[] ideal)
         {
-            if (lv.Columns.Count == 0) return;
-            int used = 0;
-            for (int i = 0; i < lv.Columns.Count - 1; i++) used += lv.Columns[i].Width;
-            int w = lv.ClientSize.Width - used;
-            if (w < 40) w = 40;
-            ColumnHeader last = lv.Columns[lv.Columns.Count - 1];
-            if (last.Width != w) last.Width = w;
+            if (ideal.Length == 0 || list.ClientSize.Width < 60) return;
+            int available = Math.Max(1, list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 5);
+            int desired = 0;
+            foreach (int width in ideal) desired += width;
+            int remaining = available;
+            for (int i = 0; i < ideal.Length; i++)
+            {
+                int width = i == ideal.Length - 1 ? remaining : Math.Min(remaining, desired > available ?
+                    Math.Max(1, ideal[i] * available / Math.Max(1, desired)) : ideal[i]);
+                if (list.Columns[i].Width != width) list.Columns[i].Width = width;
+                remaining -= width;
+            }
         }
 
         static void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
-            using (SolidBrush b = new SolidBrush(Theme.Panel2)) e.Graphics.FillRectangle(b, e.Bounds);
-            using (Pen p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Bold, Rectangle.Inflate(e.Bounds, -6, 0), Theme.Muted,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            using (var fill = new SolidBrush(Theme.Panel2)) e.Graphics.FillRectangle(fill, e.Bounds);
+            using (var rule = new Pen(GlassDrawing.Rim))
+                e.Graphics.DrawLine(rule, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            Rectangle text = Rectangle.Inflate(e.Bounds, -11, 0);
+            if (text.Width <= 0) return;
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Bold, text, Theme.Muted,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
-        static void DrawSub(object sender, DrawListViewSubItemEventArgs e)
+        static void DrawCell(object sender, DrawListViewSubItemEventArgs e)
         {
-            Color bg = e.Item.Selected ? Theme.Sel : (e.ItemIndex % 2 == 0 ? Theme.Panel2 : Theme.Panel);
-            using (SolidBrush b = new SolidBrush(bg)) e.Graphics.FillRectangle(b, e.Bounds);
-            if (e.ColumnIndex == 0 && ((ListView)sender).Name == "SessionsTable" && e.Item.BackColor != Theme.Panel)
+            var list = (ListView)sender;
+            var area = Rectangle.Inflate(e.Bounds, -10, 0);
+            if (area.Width <= 0) return;
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            if (list.Name == "SessionsTable")
             {
-                using (var marker = new SolidBrush(Tint.Shift(e.Item.BackColor, 46)))
-                    e.Graphics.FillRectangle(marker, e.Bounds.Left + 2, e.Bounds.Top + 4, 2, Math.Max(1, e.Bounds.Height - 8));
+                if (e.ColumnIndex == 0 && e.Item.BackColor != Theme.Panel)
+                {
+                    var mark = new Rectangle(e.Bounds.X + 5, e.Bounds.Y + 8, 3, Math.Max(3, e.Bounds.Height - 16));
+                    using (var ink = new SolidBrush(Tint.Shift(e.Item.BackColor, 48))) e.Graphics.FillRectangle(ink, mark);
+                }
+                if (e.ColumnIndex == 2 && !string.IsNullOrEmpty(e.SubItem.Text))
+                {
+                    Color status = e.SubItem.Text == "Running" ? Theme.Good :
+                        e.SubItem.Text == "Failed" || e.SubItem.Text == "Left game" ? Theme.Bad : Theme.Muted;
+                    int width = Math.Min(area.Width, TextRenderer.MeasureText(e.SubItem.Text, Theme.Small).Width + 17);
+                    var badge = new Rectangle(area.Left, area.Top + (area.Height - 23) / 2, width, 23);
+                    GlassDrawing.Surface(e.Graphics, badge, 10, Tint.Mix(Theme.Panel2, status, 0.10f), Tint.Mix(Theme.Border, status, 0.35f));
+                    TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.Small, Rectangle.Inflate(badge, -6, 0), Theme.Text, flags);
+                    return;
+                }
             }
-            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, ((ListView)sender).Font, Rectangle.Inflate(e.Bounds, -7, 0), e.Item.ForeColor,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            Font textFont = e.ColumnIndex == 0 ? Theme.Bold : list.Font;
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, textFont, area, Theme.Text, flags);
         }
     }
 
@@ -318,7 +370,7 @@ namespace RobloxMultiHub
 
         public static NumericUpDown Num(int min, int max, int value, int width)
         {
-            NumericUpDown n = new NumericUpDown();
+            NumericUpDown n = new GlassNumberBox();
             n.Minimum = min;
             n.Maximum = max;
             n.Value = Math.Max(min, Math.Min(max, value));
@@ -329,7 +381,7 @@ namespace RobloxMultiHub
 
         public static CheckBox Chk(string text, bool value, string tip)
         {
-            CheckBox c = new CheckBox();
+            CheckBox c = new GlassCheckBox();
             c.Text = text;
             c.AutoSize = true;
             c.Checked = value;
@@ -340,7 +392,7 @@ namespace RobloxMultiHub
 
         public static RadioButton Rad(string text, bool value, string tip)
         {
-            RadioButton r = new RadioButton();
+            RadioButton r = new GlassRadioButton();
             r.Text = text;
             r.AutoSize = true;
             r.Checked = value;

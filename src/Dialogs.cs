@@ -64,8 +64,8 @@ namespace RobloxMultiHub
             while (true)
             {
                 if (f.ShowDialog(owner) != DialogResult.OK) { f.Dispose(); return null; }
-                if (t1.Text.Length == 0) { MessageBox.Show(f, "The password cannot be empty."); continue; }
-                if (confirm && t1.Text != t2.Text) { MessageBox.Show(f, "The two passwords do not match."); continue; }
+                if (t1.Text.Length == 0) { GlassPrompt.Show(f, "The password cannot be empty."); continue; }
+                if (confirm && t1.Text != t2.Text) { GlassPrompt.Show(f, "The two passwords do not match."); continue; }
                 string pw = t1.Text;
                 f.Dispose();
                 return pw;

@@ -44,7 +44,7 @@ namespace RobloxMultiHub
             top.Controls.Add(sessionGroups);
             top.Controls.Add(Ui.Btn("Group style", 87, delegate { EditSessionGroupStyle(); }, ""));
             top.Controls.Add(sessionCompact);
-            attentionButton = Ui.Btn("Needs attention", 134, delegate
+            attentionButton = Ui.Btn("Needs attention", 160, delegate
             {
                 attentionOnly = !attentionOnly;
                 RefreshSessions();
@@ -119,7 +119,7 @@ namespace RobloxMultiHub
                 sessionDetailsHidden = !sessionDetailsHidden;
                 sessionDetailPanel.Visible = !sessionDetailsHidden;
             }, ""));
-            sessionDetailPanel = new Panel { Dock = DockStyle.Right, Width = 230, Padding = new Padding(16), Tag = "inset",
+            sessionDetailPanel = new RoundPanel { Dock = DockStyle.Right, Width = 230, Padding = new Padding(22, 18, 15, 18), Tag = "inset", Radius = 14, GlassSurface = true,
                 Visible = !sessionDetailsHidden };
             sessionDetailTitle = Ui.Lbl("Session details", "cardname");
             sessionDetailTitle.Dock = DockStyle.Top;
@@ -130,15 +130,15 @@ namespace RobloxMultiHub
             sessionDetail.Dock = DockStyle.Fill;
             sessionDetailPanel.Controls.Add(sessionDetail);
             sessionDetailPanel.Controls.Add(sessionDetailTitle);
-            var table = new Panel { Dock = DockStyle.Fill, Tag = "card" };
+            var table = new RoundPanel { Dock = DockStyle.Fill, Radius = 15, GlassSurface = true, Padding = new Padding(7), Tag = "card" };
             table.Controls.Add(sessionRows);
             sessionEmpty = new SessionEmptyState { Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
             table.Controls.Add(sessionEmpty);
             table.SizeChanged += delegate
             {
                 int header = TextRenderer.MeasureText("Account", Theme.Bold).Height + 8;
-                sessionEmpty.Bounds = new Rectangle(1, header, Math.Max(0, table.ClientSize.Width - 2),
-                    Math.Max(0, table.ClientSize.Height - header - 1));
+                sessionEmpty.Bounds = new Rectangle(7, header + 7, Math.Max(0, table.ClientSize.Width - 14),
+                    Math.Max(0, table.ClientSize.Height - header - 14));
             };
             sessionEmpty.BringToFront();
             page.Controls.Add(table);
@@ -250,6 +250,7 @@ namespace RobloxMultiHub
             }
             finally { sessionRows.EndUpdate(); refreshingSessionRows = false; }
             UpdateSelectionLabel();
+            FitSessionColumns();
             sessionEmpty.SetState(sessionRows.Items.Count == 0, Store.Accounts.Count == 0);
             UpdateSessionDetail();
         }

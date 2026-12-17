@@ -443,7 +443,7 @@ namespace RobloxMultiHub
             string url = tbWebhook.Text.Trim();
             if (!Webhook.LooksLikeWebhook(url))
             {
-                MessageBox.Show(this, "That does not look like a Discord webhook URL.\r\nIt should start with https://discord.com/api/webhooks/",
+                GlassPrompt.Show(this, "That does not look like a Discord webhook URL.\r\nIt should start with https://discord.com/api/webhooks/",
                     "Discord alerts", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -455,7 +455,7 @@ namespace RobloxMultiHub
         {
             if (!Webhook.Enabled)
             {
-                MessageBox.Show(this, "Turn the Discord webhook on and paste a valid URL first.",
+                GlassPrompt.Show(this, "Turn the Discord webhook on and paste a valid URL first.",
                     "Account screenshots", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -486,7 +486,7 @@ namespace RobloxMultiHub
 
         void CloseAllForLock()
         {
-            if (MessageBox.Show(this, "This closes every running Roblox window and background process.\r\nContinue?", "Close all Roblox processes", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (GlassPrompt.Show(this, "This closes every running Roblox window and background process.\r\nContinue?", "Close all Roblox processes", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             int n = Launcher.KillAllRoblox();
             AddLog("Closed " + n + " Roblox process(es). Now launch your accounts from this app.");
             UpdateStatusCells();
@@ -558,7 +558,7 @@ namespace RobloxMultiHub
         void RemovePassword()
         {
             if (Store.Password == null) { AddLog("No password is set - already using Windows encryption."); return; }
-            if (MessageBox.Show(this, "Remove the password and encrypt with your Windows account instead?", "Use Windows encryption", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (GlassPrompt.Show(this, "Remove the password and encrypt with your Windows account instead?", "Use Windows encryption", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Store.Password = null;
             Store.SaveAccounts();
             UpdateStorageLabel();
@@ -575,7 +575,7 @@ namespace RobloxMultiHub
         {
             if (DonateUrl.Contains("YOUR_NAME_HERE"))
             {
-                MessageBox.Show(this,
+                GlassPrompt.Show(this,
                     "No donation link is set yet.\r\n\r\nOpen src\\MainForm.Settings.cs, replace the DonateUrl value at the top with your own Buy Me a Coffee / Ko-fi / PayPal link, and rebuild.",
                     "Support this project", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -597,7 +597,7 @@ namespace RobloxMultiHub
                 UpdateInfo u = await Updater.Check();
                 if (IsDisposed || !u.Available) return;
                 AddLog("Update available: v" + u.Latest + " (you have v" + u.Current + ").");
-                if (MessageBox.Show(this,
+                if (GlassPrompt.Show(this,
                         "A newer version of Roblox MultiHub is available:\r\n\r\n" +
                         "    v" + u.Latest + "   (you have v" + u.Current + ")\r\n\r\n" +
                         "Open the download page now? Nothing is downloaded automatically.",
@@ -615,13 +615,13 @@ namespace RobloxMultiHub
             if (IsDisposed) return;
             if (!string.IsNullOrEmpty(u.Error))
             {
-                MessageBox.Show(this, "Could not check for updates right now:\r\n" + u.Error, "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                GlassPrompt.Show(this, "Could not check for updates right now:\r\n" + u.Error, "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (u.Available)
             {
                 AddLog("Update available: v" + u.Latest + " (you have v" + u.Current + ").");
-                if (MessageBox.Show(this,
+                if (GlassPrompt.Show(this,
                         "A newer version is available:\r\n\r\n    v" + u.Latest + "   (you have v" + u.Current + ")\r\n\r\nOpen the download page now?",
                         "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                     OpenLink(u.Url, "download page");
@@ -629,7 +629,7 @@ namespace RobloxMultiHub
             else
             {
                 AddLog("You are up to date (v" + u.Current + ").");
-                MessageBox.Show(this, "You already have the latest version (v" + u.Current + ").", "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                GlassPrompt.Show(this, "You already have the latest version (v" + u.Current + ").", "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 

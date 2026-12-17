@@ -163,7 +163,7 @@ namespace RobloxMultiHub
         public static void Copy(string text)
         {
             try { Clipboard.SetText(text); }
-            catch (Exception) { MessageBox.Show("Could not access the clipboard. Try again.", "Roblox MultiHub"); }
+            catch (Exception) { GlassPrompt.Show("Could not access the clipboard. Try again.", "Roblox MultiHub"); }
         }
 
         // Finds every .ROBLOSECURITY cookie inside any pasted text / file contents.

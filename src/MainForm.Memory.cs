@@ -99,7 +99,7 @@ namespace RobloxMultiHub
             Store.SaveSettings();
             if (chkAutoClean.Checked)
             {
-                DialogResult ok = MessageBox.Show(this,
+                DialogResult ok = GlassPrompt.Show(this,
                     "Auto-clean starts a small helper that runs as administrator and automatically frees Windows' memory whenever RAM use goes over your limit. Windows will ask you for permission.\r\n\r\nNothing is cleaned until you turn this on. Turn automatic RAM cleaning ON now?",
                     "Automatic RAM cleaning", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (ok != DialogResult.Yes)
