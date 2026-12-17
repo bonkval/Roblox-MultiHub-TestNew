@@ -20,7 +20,7 @@ namespace RobloxMultiHub
             bool needsScrollbar = sessionRows.Items.Count * 37 + 28 >= sessionRows.ClientSize.Height;
             int reserve = needsScrollbar ? SystemInformation.VerticalScrollBarWidth : 0;
             int width = Math.Max(100, sessionRows.Width - reserve);
-            bool compact = sessionCompact.Checked;
+            bool compact = compactSessions;
             double[] weights = { .24, .28, .14, .07, .09, .09, .09 };
             if (compact || width < 625) weights[3] = 0;
             if (width < 490) weights[5] = 0;

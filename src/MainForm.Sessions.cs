@@ -11,7 +11,8 @@ namespace RobloxMultiHub
         RoundTextBox sessionSearch;
         SessionEmptyState sessionEmpty;
         ComboBox sessionGroups;
-        CheckBox sessionCompact;
+        RoundButton sessionCompact;
+        bool compactSessions;
         Label sessionDetail;
         Label sessionDetailTitle;
         readonly ClientActivity clientActivity = new ClientActivity();
@@ -37,8 +38,10 @@ namespace RobloxMultiHub
             sessionSearch.AccessibleName = "Find account";
             sessionSearch.Cue = "Search accounts";
             sessionGroups = new DarkCombo { Width = 136, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Account group" };
-            sessionCompact = Ui.Chk("Compact", false, null);
-            sessionCompact.Margin = new Padding(7, 8, 6, 0);
+            sessionCompact = Ui.Btn("Compact", 91, null, "toggle");
+            sessionCompact.Active = compactSessions;
+            sessionCompact.AccessibleName = "Compact session rows";
+            Ui.Tips.SetToolTip(sessionCompact, "Show a denser session grid");
 
             top.Controls.Add(sessionSearch);
             top.Controls.Add(sessionGroups);
@@ -56,9 +59,12 @@ namespace RobloxMultiHub
             sessionSearch.TextChanged += delegate { RefreshSessions(); };
             sessionGroups.DropDown += delegate { RefreshSessionGroups(); };
             sessionGroups.SelectedIndexChanged += delegate { RefreshSessions(); };
-            sessionCompact.CheckedChanged += delegate
+            sessionCompact.Click += delegate
             {
-                sessionRows.Font = sessionCompact.Checked ? Theme.Small : Theme.Base;
+                compactSessions = !compactSessions;
+                sessionCompact.Active = compactSessions;
+                sessionCompact.Invalidate();
+                sessionRows.Font = compactSessions ? Theme.Small : Theme.Base;
                 FitSessionColumns();
             };
 

@@ -7,8 +7,8 @@ namespace RobloxMultiHub
 {
     internal static class GlassDrawing
     {
-        internal static Color Rim { get { return Theme.Dark ? Color.FromArgb(66, 70, 87) : Color.FromArgb(207, 213, 225); } }
-        internal static Color Highlight { get { return Theme.Dark ? Color.FromArgb(191, 204, 246) : Color.FromArgb(64, 81, 132); } }
+        internal static Color Rim { get { return Theme.Dark ? Color.FromArgb(65, 65, 65) : Color.FromArgb(207, 213, 225); } }
+        internal static Color Highlight { get { return Theme.Dark ? Color.FromArgb(218, 218, 218) : Color.FromArgb(64, 81, 132); } }
 
         internal static void Surface(Graphics graphics, Rectangle bounds, int radius, Color fill, Color border, float energy = 0f)
         {
@@ -74,13 +74,16 @@ namespace RobloxMultiHub
 
         internal static void Choice(PaintEventArgs e, ButtonBase choice, bool selected, bool radio)
         {
+            Color paper = choice.Parent == null ? Theme.Panel : choice.Parent.BackColor;
+            using (var background = new SolidBrush(paper))
+                e.Graphics.FillRectangle(background, choice.ClientRectangle);
             int size = Math.Min(17, choice.Height - 4);
             if (size < 10) return;
             bool rtl = choice.RightToLeft == RightToLeft.Yes;
             var box = new Rectangle(rtl ? choice.Width - size - 2 : 2, (choice.Height - size) / 2, size, size);
             Toggle(e.Graphics, box, selected, radio);
             var text = new Rectangle(rtl ? 2 : size + 10, 0, Math.Max(1, choice.Width - size - 12), choice.Height);
-            var flags = TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter;
+            var flags = TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;
             if (rtl) flags |= TextFormatFlags.Right | TextFormatFlags.RightToLeft;
             TextRenderer.DrawText(e.Graphics, choice.Text, choice.Font, text, choice.Enabled ? choice.ForeColor : Theme.Muted, flags);
             if (choice.Focused)

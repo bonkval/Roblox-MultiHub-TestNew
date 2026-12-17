@@ -51,13 +51,13 @@ namespace RobloxMultiHub
         public static void Set(bool dark)
         {
             Dark = dark;
-            Bg = dark ? Color.FromArgb(9, 11, 16) : Color.FromArgb(244, 246, 251);
-            Panel = dark ? Color.FromArgb(16, 19, 27) : Color.FromArgb(252, 253, 255);
-            Panel2 = dark ? Color.FromArgb(25, 29, 40) : Color.FromArgb(236, 240, 249);
-            Border = dark ? Color.FromArgb(46, 51, 67) : Color.FromArgb(210, 216, 229);
-            Text = dark ? Color.FromArgb(243, 245, 252) : Color.FromArgb(23, 28, 43);
-            Muted = dark ? Color.FromArgb(174, 184, 207) : Color.FromArgb(70, 81, 111);
-            Sel = dark ? Color.FromArgb(36, 43, 65) : Color.FromArgb(223, 232, 252);
+            Bg = dark ? Color.Black : Color.FromArgb(244, 246, 251);
+            Panel = dark ? Color.FromArgb(9, 9, 9) : Color.FromArgb(252, 253, 255);
+            Panel2 = dark ? Color.FromArgb(20, 20, 20) : Color.FromArgb(236, 240, 249);
+            Border = dark ? Color.FromArgb(46, 46, 46) : Color.FromArgb(210, 216, 229);
+            Text = dark ? Color.FromArgb(245, 245, 245) : Color.FromArgb(23, 28, 43);
+            Muted = dark ? Color.FromArgb(179, 179, 179) : Color.FromArgb(70, 81, 111);
+            Sel = dark ? Color.FromArgb(38, 38, 38) : Color.FromArgb(223, 232, 252);
             Accent = Text;
             Info = Muted;
             Purple = Muted;
