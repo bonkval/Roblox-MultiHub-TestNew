@@ -15,38 +15,46 @@ namespace RobloxMultiHub
         {
             Panel page = NewPage("Monitor");
 
+            var heading = new Panel { Dock = DockStyle.Top, Padding = new Padding(24, 18, 24, 8), Tag = "card" };
             Label title = Ui.Lbl(Lang.T("Monitor"), "title");
-            title.Location = new Point(PageBuilder.PadX, 14);
-            page.Controls.Add(title);
-            Label sub = Ui.Lbl("Every Roblox window this app sees, live - CPU and memory over time, with a preview and quick controls.", "muted");
-            sub.AutoSize = false;
-            sub.Width = PageW - PageBuilder.PadX * 2;
-            sub.Height = 20;
-            sub.Location = new Point(PageBuilder.PadX, 50);
-            page.Controls.Add(sub);
+            title.Dock = DockStyle.Top;
+            Label summary = Ui.Lbl("Live previews and resource usage for your Roblox clients.", "muted");
+            summary.AutoSize = false;
+            summary.Padding = new Padding(0, 4, 0, 0);
+            summary.Dock = DockStyle.Fill;
+            heading.Controls.Add(summary);
+            heading.Controls.Add(title);
+            heading.SizeChanged += delegate
+            {
+                int textWidth = Math.Max(100, heading.ClientSize.Width - heading.Padding.Horizontal);
+                int lines = TextRenderer.MeasureText(summary.Text, summary.Font, new Size(textWidth, 1000), TextFormatFlags.WordBreak).Height;
+                int height = heading.Padding.Vertical + title.PreferredHeight + lines + 9;
+                if (heading.Height != height) heading.Height = height;
+            };
+            heading.Height = 78;
 
-            lblMonitorEmpty = Ui.Lbl(Lang.T("No Roblox window is running. Launch some accounts and they will show up here."), "muted");
+            lblMonitorEmpty = Ui.Lbl("Launch an account to see its window and resource usage here.", "muted");
             lblMonitorEmpty.AutoSize = false;
-            lblMonitorEmpty.Width = PageW - PageBuilder.PadX * 2;
-            lblMonitorEmpty.Height = 24;
-            lblMonitorEmpty.Location = new Point(PageBuilder.PadX, 84);
-            page.Controls.Add(lblMonitorEmpty);
+            lblMonitorEmpty.TextAlign = ContentAlignment.MiddleCenter;
+            lblMonitorEmpty.Dock = DockStyle.Fill;
+            lblMonitorEmpty.Padding = new Padding(24);
 
-            monitorHost = new FlowLayoutPanel();
-            monitorHost.Tag = "card";
-            monitorHost.AutoScroll = true;
-            monitorHost.Location = new Point(PageBuilder.PadX - 6, 78);
-            monitorHost.Padding = new Padding(0);
-            monitorHost.Margin = new Padding(0);
-            page.Controls.Add(monitorHost);
-            page.Resize += delegate { SizeMonitorHost(page); };
-            SizeMonitorHost(page);
+            monitorHost = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true,
+                Padding = new Padding(16, 4, 16, 8), Tag = "card" };
+            monitorHost.SizeChanged += delegate { FitMonitorCards(); };
+            var content = new Panel { Dock = DockStyle.Fill, Tag = "card" };
+            content.Controls.Add(monitorHost);
+            content.Controls.Add(lblMonitorEmpty);
+            page.Controls.Add(content);
+            page.Controls.Add(heading);
         }
 
-        void SizeMonitorHost(Panel page)
+        void FitMonitorCards()
         {
-            if (monitorHost == null) return;
-            monitorHost.Size = new Size(page.ClientSize.Width - (PageBuilder.PadX - 6) * 2, Math.Max(100, page.ClientSize.Height - 86));
+            int width = Math.Min(336, Math.Max(200, monitorHost.ClientSize.Width - monitorHost.Padding.Horizontal -
+                SystemInformation.VerticalScrollBarWidth - 20));
+            foreach (MonitorCard card in monCards.Values)
+                if (card.Width != width) card.Width = width;
         }
 
         void RefreshMonitor()
@@ -96,8 +104,10 @@ namespace RobloxMultiHub
                 card.Dispose();
                 monCards.Remove(pid);
             }
+            FitMonitorCards();
             monitorHost.ResumeLayout();
             lblMonitorEmpty.Visible = monCards.Count == 0;
+            if (lblMonitorEmpty.Visible) lblMonitorEmpty.BringToFront();
         }
 
         void ClearMonitorPreviews()

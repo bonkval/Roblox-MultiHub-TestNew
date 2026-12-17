@@ -8,7 +8,8 @@ namespace RobloxMultiHub
     partial class MainForm
     {
         ListView sessionRows;
-        TextBox sessionSearch;
+        RoundTextBox sessionSearch;
+        SessionEmptyState sessionEmpty;
         ComboBox sessionGroups;
         CheckBox sessionCompact;
         Label sessionDetail;
@@ -29,13 +30,16 @@ namespace RobloxMultiHub
         void BuildSessionsPage()
         {
             Panel page = NewPage("Sessions");
-            page.Padding = new Padding(12);
-            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 70, WrapContents = true };
+            page.Padding = new Padding(16);
+            var top = SessionToolbar(DockStyle.Top);
             var title = Ui.Lbl("Sessions", "title");
-            title.Width = 120;
-            sessionSearch = new TextBox { Width = 150, AccessibleName = "Find account" };
-            sessionGroups = new ComboBox { Width = 130, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Account group" };
-            sessionCompact = new CheckBox { Text = "Compact", AutoSize = true };
+            title.Margin = new Padding(0, 4, 14, 0);
+            sessionSearch = Ui.Txt(166, "");
+            sessionSearch.AccessibleName = "Find account";
+            sessionSearch.Cue = "Search accounts";
+            sessionGroups = new DarkCombo { Width = 136, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Account group" };
+            sessionCompact = Ui.Chk("Compact", false, null);
+            sessionCompact.Margin = new Padding(7, 8, 6, 0);
             top.Controls.Add(title);
             top.Controls.Add(sessionSearch);
             top.Controls.Add(sessionGroups);
@@ -56,10 +60,10 @@ namespace RobloxMultiHub
             sessionCompact.CheckedChanged += delegate
             {
                 sessionRows.Font = sessionCompact.Checked ? Theme.Small : Theme.Base;
-                sessionRows.Columns[3].Width = sessionCompact.Checked ? 0 : 65;
+                FitSessionColumns();
             };
 
-            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 97, WrapContents = true };
+            var footer = SessionToolbar(DockStyle.Bottom);
             sessionSelectionCount = Ui.Lbl("0 selected", "muted");
             sessionSelectionCount.Margin = new Padding(5, 9, 8, 0);
             footer.Controls.Add(sessionSelectionCount);
@@ -72,7 +76,7 @@ namespace RobloxMultiHub
                 sessionSelection.Clear();
                 RefreshSessions();
             }, ""));
-            footer.Controls.Add(Ui.Btn("Launch", 74, delegate { WithSession(LaunchOne); }, ""));
+            footer.Controls.Add(Ui.Btn("Launch", 74, delegate { WithSession(LaunchOne); }, "primary"));
             footer.Controls.Add(Ui.Btn("Focus", 65, delegate { WithSession(FocusSession); }, ""));
             footer.Controls.Add(Ui.Btn("Park selected", 102, delegate { ParkSessionSelection(); }, ""));
             footer.Controls.Add(Ui.Btn("Restore selected", 110, delegate { RestoreSessionSelection(); }, ""));
@@ -85,9 +89,9 @@ namespace RobloxMultiHub
             footer.Controls.Add(Ui.Btn("Peek", 62, delegate { WithSession(PeekSession); }, ""));
 
 
-            sessionRows = new ListView
+            sessionRows = new BufferedListView
             {
-                Dock = DockStyle.Fill, View = View.Details, MultiSelect = true,
+                Name = "SessionsTable", Dock = DockStyle.Fill, View = View.Details, MultiSelect = true,
                 FullRowSelect = true, HideSelection = false, Tag = "rows"
             };
             sessionRows.Columns.Add("Account", 155);
@@ -97,11 +101,9 @@ namespace RobloxMultiHub
             sessionRows.Columns.Add("RAM", 83);
             sessionRows.Columns.Add("Uptime", 72);
             sessionRows.Columns.Add("No input", 77);
-            sessionRows.SizeChanged += delegate
-            {
-                int fixedWidth = sessionRows.Columns.Cast<ColumnHeader>().Where((column, index) => index != 1).Sum(column => column.Width);
-                sessionRows.Columns[1].Width = Math.Max(120, sessionRows.ClientSize.Width - fixedWidth - SystemInformation.VerticalScrollBarWidth);
-            };
+            ListStyle.Attach(sessionRows);
+            sessionRows.SizeChanged += delegate { FitSessionColumns(); };
+            sessionRows.HandleCreated += delegate { FitSessionColumns(); };
             sessionRows.ItemSelectionChanged += delegate(object sender, ListViewItemSelectionChangedEventArgs e)
             {
                 Account account = e.Item.Tag as Account;
@@ -118,7 +120,7 @@ namespace RobloxMultiHub
                 sessionDetailsHidden = !sessionDetailsHidden;
                 sessionDetailPanel.Visible = !sessionDetailsHidden;
             }, ""));
-            sessionDetailPanel = new Panel { Dock = DockStyle.Right, Width = 230, Padding = new Padding(12), Tag = "inset",
+            sessionDetailPanel = new Panel { Dock = DockStyle.Right, Width = 230, Padding = new Padding(16), Tag = "inset",
                 Visible = !sessionDetailsHidden };
             sessionDetailTitle = Ui.Lbl("Session details", "cardname");
             sessionDetailTitle.Dock = DockStyle.Top;
@@ -129,7 +131,18 @@ namespace RobloxMultiHub
             sessionDetail.Dock = DockStyle.Fill;
             sessionDetailPanel.Controls.Add(sessionDetail);
             sessionDetailPanel.Controls.Add(sessionDetailTitle);
-            page.Controls.Add(sessionRows);
+            var table = new Panel { Dock = DockStyle.Fill, Tag = "card" };
+            table.Controls.Add(sessionRows);
+            sessionEmpty = new SessionEmptyState { Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            table.Controls.Add(sessionEmpty);
+            table.SizeChanged += delegate
+            {
+                int header = TextRenderer.MeasureText("Account", Theme.Bold).Height + 8;
+                sessionEmpty.Bounds = new Rectangle(1, header, Math.Max(0, table.ClientSize.Width - 2),
+                    Math.Max(0, table.ClientSize.Height - header - 1));
+            };
+            sessionEmpty.BringToFront();
+            page.Controls.Add(table);
             page.Controls.Add(sessionDetailPanel);
             page.Controls.Add(footer);
             page.Controls.Add(top);
@@ -237,6 +250,7 @@ namespace RobloxMultiHub
             }
             finally { sessionRows.EndUpdate(); refreshingSessionRows = false; }
             UpdateSelectionLabel();
+            sessionEmpty.SetState(sessionRows.Items.Count == 0, Store.Accounts.Count == 0);
             UpdateSessionDetail();
         }
 

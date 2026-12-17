@@ -150,3 +150,36 @@ $null=$observe.Invoke($transition,[object[]]@(2))
 $null=$observe.Invoke($transition,[object[]]@(0))
 if (!$observe.Invoke($transition,[object[]]@(0))) { throw 'Rejoining did not rearm departures' }
 'PASS: game departure needs prior gameplay and two valid samples, then alerts once until rejoin'
+
+$store::Settings.FirstRunDone = $true
+$store::Settings.CheckUpdates = $false
+$store::Settings.CheckLoginsAtStartup = $false
+$store::Settings.ShowPresence = $false
+$store::Settings.GameExitAlerts = $false
+$store::Settings.MultiInstance = $false
+$layoutForm = [Activator]::CreateInstance($formType,[object[]]@($false))
+try {
+ $layoutForm.Show()
+ [Windows.Forms.Application]::DoEvents()
+ if ($layoutForm.WindowState -ne [Windows.Forms.FormWindowState]::Maximized) { throw 'App did not start maximized' }
+ $pages = $formType.GetField('pages',$flags).GetValue($layoutForm)
+ $navigate = $formType.GetMethod('ShowPage',$flags)
+ foreach ($mode in @('Maximized','Normal')) {
+   if ($mode -eq 'Normal') {
+     $chrome = $formType.GetField('btnWinMax',$flags).GetValue($layoutForm)
+     $chrome.PerformClick()
+     if ($layoutForm.WindowState -ne [Windows.Forms.FormWindowState]::Normal) { throw 'Restore button did not restore the window' }
+     $layoutForm.Size = [Drawing.Size]::new(1180, 670)
+   }
+   foreach ($pageKey in @('Sessions','Layout','Monitor','Launch','Servers','Settings','Presets','Perf','Help')) {
+     $null = $navigate.Invoke($layoutForm,[object[]]@($pageKey))
+     [Windows.Forms.Application]::DoEvents()
+     if (@($pages.Values | Where-Object Visible).Count -ne 1) { throw "Pages overlap at $pageKey" }
+     $page = $pages[$pageKey]
+     if ($page.HorizontalScroll.Visible -or @($page.Controls | Where-Object { $_.Visible -and $_.Right -gt $page.ClientSize.Width }).Count) {
+       throw "Horizontal overflow in $pageKey while $mode"
+     }
+   }
+ }
+ 'PASS: maximized startup, restore button, single-page navigation, and responsive page width'
+} finally { $layoutForm.Dispose() }

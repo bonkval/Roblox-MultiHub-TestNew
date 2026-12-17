@@ -80,7 +80,7 @@ namespace RobloxMultiHub
             attentionOnly = false;
             ShowPage("Sessions");
             sessionSelection.Clear();
-            sessionSearch.Clear();
+            sessionSearch.Text = "";
             sessionGroups.SelectedIndex = 0;
             RefreshSessions();
             foreach (ListViewItem row in sessionRows.Items)

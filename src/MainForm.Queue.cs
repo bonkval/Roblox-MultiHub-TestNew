@@ -28,7 +28,10 @@ namespace RobloxMultiHub
 
         void BuildQueueBar()
         {
+            var shell = new RoundPanel { Dock = DockStyle.Fill, Radius = 10, Padding = new Padding(6, 3, 6, 3),
+                GlassSurface = true, Tag = "card", Margin = new Padding(0, 3, 0, 0) };
             var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Tag = "card" };
+            shell.Controls.Add(bar);
             queueStatus = Ui.Lbl("Queue idle", "muted");
             queueStatus.Margin = new Padding(8, 9, 12, 0);
             bar.Controls.Add(queueStatus);
@@ -46,7 +49,7 @@ namespace RobloxMultiHub
             reviewRecovery = Ui.Btn("Review & resume", 134, delegate { ReviewAndResumeRecovery(); }, "primary");
             bar.Controls.Add(reviewRecovery);
             LoadRecovery();
-            root.Controls.Add(bar, 0, 2);
+            root.Controls.Add(shell, 0, 2);
             RefreshQueue(null);
         }
 

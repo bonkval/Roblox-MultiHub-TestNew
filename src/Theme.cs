@@ -15,13 +15,21 @@ namespace RobloxMultiHub
         public static Color Info = Color.FromArgb(70, 150, 235);
         public static Color Purple = Color.FromArgb(165, 105, 230);
 
-        public static readonly Font Base = new Font("Segoe UI", 9F);
-        public static readonly Font Bold = new Font("Segoe UI", 9F, FontStyle.Bold);
-        public static readonly Font Small = new Font("Segoe UI", 8.25F);
-        public static readonly Font Big = new Font("Segoe UI Semibold", 15F);
+        static readonly string Typeface = FindTypeface();
+        public static readonly Font Base = new Font(Typeface, 9.75F);
+        public static readonly Font IconFont = new Font("Segoe MDL2 Assets", 11F);
+
+        static string FindTypeface()
+        {
+            using (var variable = new Font("Segoe UI Variable Text", 9F))
+                return variable.Name == "Segoe UI Variable Text" ? variable.Name : "Segoe UI";
+        }
+        public static readonly Font Bold = new Font(Typeface, 9.75F, FontStyle.Bold);
+        public static readonly Font Small = new Font(Typeface, 9F);
+        public static readonly Font Big = new Font(Typeface, 17F, FontStyle.Bold);
         public static readonly Font Mono = new Font("Consolas", 8.5F);
-        public static readonly Font Stat = new Font("Segoe UI Semibold", 13F);
-        public static readonly Font CardName = new Font("Segoe UI Semibold", 10.5F);
+        public static readonly Font Stat = new Font(Typeface, 14F, FontStyle.Bold);
+        public static readonly Font CardName = new Font(Typeface, 10.5F, FontStyle.Bold);
 
         static Theme() { Set(true); }
 
@@ -44,12 +52,12 @@ namespace RobloxMultiHub
             Accent = DarkSwatch(Store.Settings.DarkAccent);
             if (dark)
             {
-                Bg = Color.FromArgb(16, 16, 21);
-                Panel = Color.FromArgb(25, 25, 31);
-                Panel2 = Color.FromArgb(33, 32, 42);
-                Border = Color.FromArgb(43, 42, 51);
-                Text = Color.FromArgb(232, 235, 240);
-                Muted = Color.FromArgb(146, 153, 168);
+                Bg = Color.FromArgb(13, 13, 19);
+                Panel = Color.FromArgb(23, 22, 32);
+                Panel2 = Color.FromArgb(32, 30, 45);
+                Border = Color.FromArgb(54, 50, 69);
+                Text = Color.FromArgb(239, 237, 247);
+                Muted = Color.FromArgb(172, 168, 190);
                 Sel = Color.FromArgb((Accent.R + Panel.R) / 2, (Accent.G + Panel.G) / 2, (Accent.B + Panel.B) / 2);
             }
             else
@@ -133,7 +141,7 @@ namespace RobloxMultiHub
             {
                 Color fc = Text;
                 if (tag == "muted") fc = Muted;
-                else if (tag == "section") fc = Accent;
+                else if (tag == "section") fc = Text;
                 else if (tag == "good") fc = Good;
                 else if (tag == "bad") fc = Bad;
                 else if (tag == "warn") fc = Warn;
@@ -148,7 +156,7 @@ namespace RobloxMultiHub
             {
                 if (tag == "card") c.BackColor = Panel;
                 else if (tag == "card2") c.BackColor = Panel2;
-                else if (tag == "panel2") c.BackColor = Panel2;
+                else if (tag == "panel2" || tag == "inset") c.BackColor = Panel2;
                 else if (tag == "line") c.BackColor = Border;
                 else if (tag == "accent") c.BackColor = Accent;
                 else if (tag == "preview") c.BackColor = Bg;
@@ -223,7 +231,7 @@ namespace RobloxMultiHub
 
         static void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
-            using (SolidBrush b = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
+            using (SolidBrush b = new SolidBrush(Theme.Panel2)) e.Graphics.FillRectangle(b, e.Bounds);
             using (Pen p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Bold, Rectangle.Inflate(e.Bounds, -6, 0), Theme.Muted,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
@@ -233,7 +241,12 @@ namespace RobloxMultiHub
         {
             Color bg = e.Item.Selected ? Theme.Sel : (e.ItemIndex % 2 == 0 ? Theme.Panel2 : Theme.Panel);
             using (SolidBrush b = new SolidBrush(bg)) e.Graphics.FillRectangle(b, e.Bounds);
-            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.Base, Rectangle.Inflate(e.Bounds, -6, 0), e.Item.ForeColor,
+            if (e.ColumnIndex == 0 && ((ListView)sender).Name == "SessionsTable" && e.Item.BackColor != Theme.Panel)
+            {
+                using (var marker = new SolidBrush(Tint.Shift(e.Item.BackColor, 46)))
+                    e.Graphics.FillRectangle(marker, e.Bounds.Left + 2, e.Bounds.Top + 4, 2, Math.Max(1, e.Bounds.Height - 8));
+            }
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, ((ListView)sender).Font, Rectangle.Inflate(e.Bounds, -7, 0), e.Item.ForeColor,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
     }
@@ -378,138 +391,175 @@ namespace RobloxMultiHub
     // Every function gets: its control(s), a round (i) with the long explanation, and one short line below.
     public class PageBuilder
     {
+        readonly System.Collections.Generic.List<Action> layout = new System.Collections.Generic.List<Action>();
+        readonly int preferredWidth;
+        bool arranging;
+        int left, contentWidth;
+
         public readonly Panel Host;
-        public int Y = 16;
-        public const int PadX = 22;
-        public int Width;
+        public int Y = 20;
+        public const int PadX = 24;
 
         public PageBuilder(Panel host, int width)
         {
             Host = host;
-            Width = width;
-            host.AutoScroll = true;
+            preferredWidth = width;
+            Host.AutoScroll = true;
+            Host.SizeChanged += delegate { Reflow(); };
+            Host.HandleCreated += delegate { Reflow(); };
+            Reflow();
+        }
+
+        void Reflow()
+        {
+            if (arranging || Host.IsDisposed) return;
+            arranging = true;
+            Host.SuspendLayout();
+            try
+            {
+                int width = Host.ClientSize.Width > PadX * 3 ? Host.ClientSize.Width : preferredWidth;
+                left = width < 540 ? 16 : PadX;
+                contentWidth = Math.Max(80, Math.Min(1056, width - 2 * left - SystemInformation.VerticalScrollBarWidth - 2));
+                Y = 20;
+                foreach (Action item in layout) item();
+                Host.AutoScrollMinSize = new Size(0, Y + 10);
+
+            }
+            finally { Host.ResumeLayout(true); arranging = false; }
+        }
+
+        void Register(Action place, params Control[] controls)
+        {
+            layout.Add(place);
+            Host.SuspendLayout();
+            try
+            {
+                foreach (Control control in controls) Host.Controls.Add(control);
+                place();
+                Host.AutoScrollMinSize = new Size(0, Y + 10);
+            }
+            finally { Host.ResumeLayout(false); }
+        }
+
+        void Move(Control control, int x, int y)
+        {
+            Point offset = Host.AutoScrollPosition;
+            control.Location = new Point(x + offset.X, y + offset.Y);
         }
 
         public void Title(string title, string subtitle)
         {
-            Label t = Ui.Lbl(Lang.T(title), "title");
-            t.Location = new Point(PadX, Y);
-            Host.Controls.Add(t);
-            Y += 38;
+            Label heading = Ui.Lbl(Lang.T(title), "title");
+            Register(delegate
+            {
+                Move(heading, left, Y);
+                Y += heading.Height + 8;
+            }, heading);
             if (!string.IsNullOrEmpty(subtitle)) Note(subtitle);
         }
 
         public void Section(string text)
         {
-            Y += 14;
-            Panel bar = new Panel();          // small accent tab in front of the heading, for a bit of colour
-            bar.Tag = "accent";
-            bar.Size = new Size(4, 16);
-            bar.Location = new Point(PadX, Y + 2);
-            Host.Controls.Add(bar);
-            Label l = Ui.Lbl(Lang.T(text), "section");
-            l.Location = new Point(PadX + 12, Y);
-            Host.Controls.Add(l);
-            Y += 24;
-            Panel line = new Panel();
-            line.Tag = "line";
-            line.Height = 1;
-            line.Width = Width - PadX * 2;
-            line.Location = new Point(PadX, Y);
-            Host.Controls.Add(line);
-            Y += 12;
+            var label = Ui.Lbl(Lang.T(text), "section");
+            var line = new Panel { Tag = "line", Height = 1 };
+            Register(delegate
+            {
+                Y += 19;
+                line.Width = contentWidth;
+                Move(line, left, Y);
+                Y += 13;
+                Move(label, left, Y);
+                Y += label.Height + 12;
+            }, label, line);
         }
 
-        // Plain wrapped paragraph (page subtitles and the rare free text).
         public Label Note(string text)
         {
-            Label l = Ui.Lbl(text, "muted");
-            l.AutoSize = false;
-            l.Width = Width - PadX * 2;
-            Size sz = TextRenderer.MeasureText(text, Theme.Small, new Size(l.Width, 10000), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
-            l.Height = sz.Height + 6;
-            l.Location = new Point(PadX, Y);
-            Host.Controls.Add(l);
-            Y += l.Height + 4;
-            return l;
-        }
-
-        int PlaceRow(Control[] cs, string tip)
-        {
-            int h = 0;
-            foreach (Control c in cs) h = Math.Max(h, c.Height);
-            InfoIcon icon = null;
-            if (!string.IsNullOrEmpty(tip))
+            Label label = Ui.Lbl(Lang.T(text), "muted");
+            label.AutoSize = false;
+            Register(delegate
             {
-                icon = new InfoIcon(tip);
-                h = Math.Max(h, icon.Height);
-            }
-            int x = PadX;
-            foreach (Control c in cs)
+                label.Width = Math.Min(contentWidth, 720);
+                Size bounds = TextRenderer.MeasureText(label.Text, label.Font, new Size(label.Width, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                label.Height = Math.Max(label.Font.Height, bounds.Height) + 4;
+                Move(label, left, Y);
+                Y += label.Height + 8;
+            }, label);
+            return label;
+        }
+
+        void PlaceRow(Control[] controls, string tip, int gap)
+        {
+            var row = new System.Collections.Generic.List<Control>(controls);
+            if (!string.IsNullOrEmpty(tip)) row.Add(new InfoIcon(tip));
+            int[] preferred = row.ConvertAll(control => control.Width).ToArray();
+            Register(delegate
             {
-                c.Location = new Point(x, Y + (h - c.Height) / 2);
-                Host.Controls.Add(c);
-                x += c.Width + 10;
-            }
-            if (icon != null)
+                int x = 0, rowHeight = 0;
+                var line = new System.Collections.Generic.List<Control>();
+                Action flush = delegate
+                {
+                    int offset = 0;
+                    foreach (Control control in line)
+                    {
+                        Move(control, left + offset, Y + (rowHeight - control.Height) / 2);
+                        offset += control.Width + 8;
+                    }
+                    Y += rowHeight + 8;
+                    rowHeight = 0;
+                    x = 0;
+                    line.Clear();
+                };
+                for (int index = 0; index < row.Count; index++)
+                {
+                    Control control = row[index];
+                    int width = Math.Max(1, Math.Min(preferred[index], contentWidth));
+                    if (!control.AutoSize)
+                    {
+                        control.MaximumSize = new Size(contentWidth, 0);
+                        control.Width = width;
+                    }
+                    else if (control is Label || control is CheckBox || control is RadioButton)
+                    {
+                        control.MaximumSize = new Size(contentWidth, 0);
+                    }
+                    if (line.Count > 0 && x + control.Width > contentWidth) flush();
+                    line.Add(control);
+                    x += Math.Min(control.Width, contentWidth) + 8;
+                    rowHeight = Math.Max(rowHeight, control.Height);
+                }
+                if (line.Count > 0) flush();
+                Y += gap;
+            }, row.ToArray());
+        }
+
+        public void Row(params Control[] controls) { PlaceRow(controls, null, 2); }
+
+        public void Opt(string description, string tip, params Control[] controls)
+        {
+            PlaceRow(controls, tip, 3);
+            if (string.IsNullOrEmpty(tip) && !string.IsNullOrEmpty(description)) Note(description);
+        }
+
+        public void RowTip(string tip, params Control[] controls) { PlaceRow(controls, tip, 2); }
+
+        public void Hint(string text, string tip)
+        {
+            PlaceRow(new Control[] { Ui.Lbl(Lang.T(text), "muted") }, tip, 1);
+        }
+
+        public void Add(Control control)
+        {
+            int preferred = control.Width;
+            Register(delegate
             {
-                icon.Location = new Point(x - 2, Y + (h - icon.Height) / 2);
-                Host.Controls.Add(icon);
-            }
-            return h;
+                control.Width = Math.Min(preferred >= preferredWidth - 2 * PadX ? contentWidth : preferred, contentWidth);
+                Move(control, left, Y);
+                Y += control.Height + 10;
+            }, control);
         }
 
-        // Controls on one line, no description.
-        public void Row(params Control[] cs)
-        {
-            Y += PlaceRow(cs, null) + 8;
-        }
-
-        // Controls on one line with an (i) hover explanation. The label underneath is GONE: the
-        // tooltip already explains the option, a second line under every control was pure clutter.
-        // shortText is only shown when there is no tooltip to carry the meaning.
-        public void Opt(string shortText, string tip, params Control[] cs)
-        {
-            int h = PlaceRow(cs, tip);
-            Y += h + 12;
-            if (!string.IsNullOrEmpty(tip) || string.IsNullOrEmpty(shortText)) return;
-            Label s = Ui.Lbl(Lang.T(shortText), "muted");
-            s.AutoSize = false;
-            s.AutoEllipsis = true;
-            s.Width = Width - PadX * 2;
-            s.Height = TextRenderer.MeasureText(" Agypj", Theme.Small, new Size(1000, 100),
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height + 2;
-            s.Location = new Point(PadX + 2, Y);
-            Host.Controls.Add(s);
-            Y += s.Height + 9;
-        }
-
-        // A row with an (i) but no description line.
-        public void RowTip(string tip, params Control[] cs)
-        {
-            Y += PlaceRow(cs, tip) + 8;
-        }
-
-        // A short line of text with an (i) at its end.
-        public void Hint(string shortText, string tip)
-        {
-            Label l = Ui.Lbl(shortText, "muted");
-            l.Location = new Point(PadX + 2, Y + 2);
-            Host.Controls.Add(l);
-            int w = TextRenderer.MeasureText(shortText, Theme.Small).Width;
-            InfoIcon icon = new InfoIcon(tip);
-            icon.Location = new Point(PadX + 2 + w + 8, Y);
-            Host.Controls.Add(icon);
-            Y += 28;
-        }
-
-        public void Add(Control c)
-        {
-            c.Location = new Point(PadX, Y);
-            Host.Controls.Add(c);
-            Y += c.Height + 8;
-        }
-
-        public void Gap(int n) { Y += n; }
+        public void Gap(int amount) { Register(delegate { Y += amount; }); }
     }
 }

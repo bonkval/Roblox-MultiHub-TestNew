@@ -30,7 +30,7 @@ namespace RobloxMultiHub
         RoundPanel topBarRef;
         Label topTitleRef, topSubRef;
         Control[] headerInteractive = new Control[0];
-        RoundButton btnWinMin, btnWinClose;
+        RoundButton btnWinMin, btnWinMax, btnWinClose;
         System.Windows.Forms.Timer logAnim;
         float logHFrom, logHTo;
         int logT0;
@@ -86,7 +86,7 @@ namespace RobloxMultiHub
             ClientSize = new Size(Math.Max(1180, Store.Settings.WinW), Math.Max(660, Store.Settings.WinH));
             MinimumSize = new Size(1180, 660);
             FormBorderStyle = FormBorderStyle.None;          // custom chrome: the top bar is the title bar
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch (Exception) { }
 
             BuildUi();
             Disposed += delegate { clientActivity.Dispose(); };
@@ -165,6 +165,7 @@ namespace RobloxMultiHub
             RoundPanel topBar = new RoundPanel();
             topBar.Dock = DockStyle.Fill;
             topBar.Tag = "card";
+            topBar.GlassSurface = true;
             topBar.Margin = Padding.Empty;
             topBarRef = topBar;
             Label title = Ui.Lbl("ValMultiRBX", "title");
@@ -175,18 +176,13 @@ namespace RobloxMultiHub
                 brand.Disposed += delegate { mark.Dispose(); };
                 topBar.Controls.Add(brand);
             }
-            title.Location = new Point(64, 7);
+            title.Location = new Point(64, 10);
             topBar.Controls.Add(title);
             topTitleRef = title;
             Label sub = Ui.Lbl(Lang.T("Multi-account launcher"), "muted");
-            sub.Location = new Point(66, 43);
+            sub.Location = new Point(66, title.Bottom + 2);
             topBar.Controls.Add(sub);
             topSubRef = sub;
-            DiscordIcon disc = new DiscordIcon();
-            disc.Location = new Point(sub.Right + 10, sub.Top + (sub.Height - disc.Height) / 2);
-            disc.Click += delegate { OpenLink(DiscordUrl, "Discord"); };
-            Ui.Tips.SetToolTip(disc, "Join our Discord - news, help and support tickets.");
-            topBar.Controls.Add(disc);
 
             statRun = new StatBlock(Lang.T("Running"), 140);
             statCpu = new StatBlock(Lang.T("Roblox CPU"), 160);
@@ -201,11 +197,16 @@ namespace RobloxMultiHub
             lblMulti = Ui.Lbl("", "muted");
             lblMulti.AutoSize = false;
             lblMulti.Size = new Size(310, 44);
-            lblMulti.TextAlign = ContentAlignment.MiddleRight;
+            lblMulti.TextAlign = ContentAlignment.MiddleCenter;
+            lblMulti.AutoEllipsis = true;
+            lblMulti.Font = Theme.Bold;
             lblMulti.Cursor = Cursors.Hand;
             lblMulti.Click += delegate { ShowPage("Settings"); };
             Ui.Tips.SetToolTip(lblMulti, "Click to open Settings. Multi-instance is what lets several Roblox windows run at the same time.");
-            topBar.Controls.Add(lblMulti);
+            var instanceChip = new RoundPanel { Radius = 9, Tag = "inset", Padding = new Padding(8, 0, 8, 0) };
+            instanceChip.Controls.Add(lblMulti);
+            lblMulti.Dock = DockStyle.Fill;
+            topBar.Controls.Add(instanceChip);
 
             // real clicks over child controls never reach the form's hit-test, so every header control
             // starts the drag itself. Exceptions: the Discord icon and the window buttons keep their
@@ -215,7 +216,7 @@ namespace RobloxMultiHub
             {
                 if (me.Button == MouseButtons.Left) Native.DragWindow((Control)s);
             };
-            HookHeaderDrag(topBar, dragDown, disc, btnWinMin, btnWinClose, lblMulti);
+            HookHeaderDrag(topBar, dragDown, instanceChip);
             Point multiDown = new Point(int.MinValue, int.MinValue);
             bool multiDragging = false;
             lblMulti.MouseDown += delegate(object s, MouseEventArgs me)
@@ -234,38 +235,53 @@ namespace RobloxMultiHub
             };
             lblMulti.MouseUp += delegate { multiDown = new Point(int.MinValue, int.MinValue); multiDragging = false; };
             root.RowStyles[0].Height = Math.Max(68, statRun.NeededHeight() + 14);
-            topBar.Resize += delegate
+            topBar.Layout += delegate
             {
-                // placed after the real (DPI scaled) title and sizes, so the blocks never overlap or get cut off
+                if (btnWinClose == null || btnWinMax == null) return;
+                // The chrome and usage metrics share the available width.
                 int h = statRun.NeededHeight();
                 int top = Math.Max(0, (topBar.Height - h) / 2);
-                int x = Math.Max(270, Math.Max(title.Right, sub.Right) + 50);
-                foreach (StatBlock sb in new StatBlock[] { statRun, statCpu, statRam })
-                {
-                    sb.Height = h;
-                    sb.Location = new Point(x, top);
-                    x = sb.Right + 10;
-                }
-                lblMulti.Location = new Point(topBar.Width - lblMulti.Width - 130, 12);
-                // spacing from the buttons' REAL (text-fitted) widths: close keeps an 18px margin to
-                // the bar edge (clear of the window's 16px corner curve), min sits left of it
                 int by = Math.Max(6, (topBar.Height - btnWinClose.Height) / 2);
-                btnWinClose.Location = new Point(topBar.Width - btnWinClose.Width - 18, by);
-                btnWinMin.Location = new Point(btnWinClose.Left - btnWinMin.Width - 8, by);
+                btnWinClose.Location = new Point(topBar.Width - btnWinClose.Width - 12, by);
+                btnWinMax.Location = new Point(btnWinClose.Left - btnWinMax.Width - 5, by);
+                btnWinMin.Location = new Point(btnWinMax.Left - btnWinMin.Width - 5, by);
+
+                int x = Math.Max(title.Right, sub.Right) + 26;
+                int chipWidth = topBar.Width >= 1040 ? 226 : 144;
+                instanceChip.Bounds = new Rectangle(btnWinMin.Left - chipWidth - 10, (topBar.Height - 36) / 2, chipWidth, 36);
+                int allowance = lblMulti.Left - x - 10;
+                int blockWidth = Math.Max(0, Math.Min(173, allowance / 3));
+                foreach (StatBlock block in new[] { statRun, statCpu, statRam })
+                {
+                    block.Visible = blockWidth >= 78;
+                    if (blockWidth < 78) continue;
+                    block.Bounds = new Rectangle(x, top, blockWidth, h);
+                    x += blockWidth;
+                }
             };
 
             // window buttons (borderless form): minimize + close, laid out by topBar.Resize above
-            btnWinMin = Ui.Btn("\u2014", 30, delegate { WindowState = FormWindowState.Minimized; }, "nav");
+            btnWinMin = Ui.Btn("", 32, delegate { WindowState = FormWindowState.Minimized; }, "nav");
+            btnWinMin.Glyph = "";
             btnWinMin.Height = 30;
             Ui.Tips.SetToolTip(btnWinMin, "Minimize");
             topBar.Controls.Add(btnWinMin);
-            btnWinClose = Ui.Btn("\u2715", 30, delegate { Close(); }, "danger");
+            btnWinMax = Ui.Btn("", 32, delegate
+            {
+                WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+            }, "nav");
+            btnWinMax.Height = 30;
+            btnWinMax.Glyph = "";
+            Ui.Tips.SetToolTip(btnWinMax, "Maximize or restore");
+            topBar.Controls.Add(btnWinMax);
+            btnWinClose = Ui.Btn("", 32, delegate { Close(); }, "nav");
+            btnWinClose.Glyph = "";
             btnWinClose.Height = 30;
             Ui.Tips.SetToolTip(btnWinClose, "Close ValMultiRBX");
             topBar.Controls.Add(btnWinClose);
 
             // header controls that must keep their own clicks
-            headerInteractive = new Control[] { disc, btnWinMin, btnWinClose };
+            headerInteractive = new Control[] { btnWinMin, btnWinMax, btnWinClose, instanceChip };
             root.Controls.Add(topBar, 0, 0);
 
             // ---- body: sidebar | (accounts | page), with a draggable splitter ----
@@ -280,7 +296,7 @@ namespace RobloxMultiHub
             body.Padding = new Padding(0, 10, 10, 10);   // gap to the top bar; outer spacing comes from root.Padding
             body.Margin = Padding.Empty;
             root.Controls.Add(body, 0, 1);
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 47F));
             BuildQueueBar();
 
             BuildSidebar(body);
@@ -322,6 +338,7 @@ namespace RobloxMultiHub
             pageHost = new RoundPanel();
             pageHost.Dock = DockStyle.Fill;
             pageHost.Tag = "card";
+            ((RoundPanel)pageHost).GlassSurface = true;
             pageHost.Padding = new Padding(6);
             pageHost.Margin = Padding.Empty;
             rightTable.Controls.Add(pageHost, 0, 0);
@@ -372,7 +389,11 @@ namespace RobloxMultiHub
         void ScaleLayout()
         {
             float sx = AutoScaleFactor.Width, sy = AutoScaleFactor.Height;
-            if (root != null) root.RowStyles[0] = new RowStyle(SizeType.Absolute, 68F * sy);
+            if (root != null)
+            {
+                root.RowStyles[0] = new RowStyle(SizeType.Absolute, 70F * sy);
+                root.RowStyles[2] = new RowStyle(SizeType.Absolute, 47F * sy);
+            }
             if (bodyTable != null) bodyTable.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, 208F * sx);
             logClosedPx = Math.Max(34, (int)(LogClosedH * sy));
             logOpenPx = Math.Max(60, (int)(LogOpenH * sy));
@@ -406,6 +427,7 @@ namespace RobloxMultiHub
             RoundPanel side = new RoundPanel();
             side.Dock = DockStyle.Fill;
             side.Tag = "card";
+            side.GlassSurface = true;
             side.Padding = new Padding(11, 12, 11, 12);
             side.Margin = Padding.Empty;            // spacing to the accounts panel comes from body.Padding
             body.Controls.Add(side, 0, 0);
@@ -419,21 +441,21 @@ namespace RobloxMultiHub
             sep.Width = 178;
             sep.Margin = new Padding(1, 6, 1, 8);
             bottom.Controls.Add(sep);
-            bottom.Controls.Add(NavBtn("Settings", Lang.T("⚙  Settings"), false, "Open all options and toggles. Multi-instance, performance, alerts, startup and more."));
-            bottom.Controls.Add(NavBtn("Help", Lang.T("❓  Help"), false, "Guides, FAQ and troubleshooting."));
-            bottom.Controls.Add(NavBtn("Macro", Lang.T("\U0001F3AC  Macro"), true, "Record and replay mouse + keyboard (like TinyTask) in its own window."));
+            bottom.Controls.Add(NavBtn("Settings", "Settings", false, "Open all options and toggles. Multi-instance, performance, alerts, startup and more."));
+            bottom.Controls.Add(NavBtn("Help", "Help", false, "Guides, FAQ and troubleshooting."));
+            bottom.Controls.Add(NavBtn("Macro", "Macros", true, "Record and replay mouse + keyboard (like TinyTask) in its own window."));
 
             FlowLayoutPanel top = NewNavFlow();
             top.Dock = DockStyle.Top;
             top.Controls.Add(NavBtn("Sessions", "Sessions", false, null));
             top.Controls.Add(NavBtn("Home", "Accounts", false, "Manage your saved accounts."));
-            top.Controls.Add(NavBtn("Launch", Lang.T("\U0001F680  Launch"), false, null));
-            top.Controls.Add(NavBtn("Servers", Lang.T("\U0001F310  Servers"), false, null));
-            top.Controls.Add(NavBtn("Layout", Lang.T("\u25A6  Layout"), false, null));
-            top.Controls.Add(NavBtn("Monitor", Lang.T("\U0001F4CA  Monitor"), false, null));
+            top.Controls.Add(NavBtn("Launch", "Launch", false, null));
+            top.Controls.Add(NavBtn("Servers", "Servers", false, null));
+            top.Controls.Add(NavBtn("Layout", "Layout", false, null));
+            top.Controls.Add(NavBtn("Monitor", "Monitor", false, null));
             top.Controls.Add(NavBtn("Presets", "Workspaces", false, null));
-            top.Controls.Add(NavBtn("Perf", Lang.T("⚡  Perf"), false, null));
-            top.Controls.Add(NavBtn("Beta", Lang.T("\U0001F9EA  Beta"), false, "New features that are still being tested. They move to their proper page once proven."));
+            top.Controls.Add(NavBtn("Perf", "Performance", false, null));
+            top.Controls.Add(NavBtn("Beta", "Experimental", false, "New features that are still being tested. They move to their proper page once proven."));
 
             side.Controls.Add(bottom);
             side.Controls.Add(top);
@@ -455,8 +477,23 @@ namespace RobloxMultiHub
         {
             RoundButton b = Ui.Btn(label, 178, null, "nav");
             b.Width = 178;
-            b.Height = 40;
+            b.Height = 37;
             b.LeftAlign = true;
+            switch (key)
+            {
+                case "Sessions": b.Glyph = ""; break;
+                case "Home": b.Glyph = ""; break;
+                case "Launch": b.Glyph = ""; break;
+                case "Servers": b.Glyph = ""; break;
+                case "Layout": b.Glyph = ""; break;
+                case "Monitor": b.Glyph = ""; break;
+                case "Presets": b.Glyph = ""; break;
+                case "Perf": b.Glyph = ""; break;
+                case "Beta": b.Glyph = ""; break;
+                case "Settings": b.Glyph = ""; break;
+                case "Help": b.Glyph = ""; break;
+                case "Macro": b.Glyph = ""; break;
+            }
             b.Margin = new Padding(0, 2, 0, 2);
             b.Click += delegate { if (macro) OpenMacro(); else ShowPage(key); };
             if (!string.IsNullOrEmpty(tip)) Ui.Tips.SetToolTip(b, tip);
@@ -516,6 +553,12 @@ namespace RobloxMultiHub
         // (MainForm.Layout.cs removes the region on WM_ENTERSIZEMOVE and reapplies it after.)
         void ApplyRoundRegion()
         {
+            if (!IsHandleCreated) return;
+            if (WindowState != FormWindowState.Normal)
+            {
+                SetWindowRgn(Handle, IntPtr.Zero, true);
+                return;
+            }
             if (Width > 8 && Height > 8)
             {
                 IntPtr rgn = CreateRoundRectRgn(0, 0, Width + 1, Height + 1, 16, 16);
@@ -526,6 +569,11 @@ namespace RobloxMultiHub
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            if (btnWinMax != null)
+            {
+                btnWinMax.Glyph = WindowState == FormWindowState.Maximized ? "" : "";
+                btnWinMax.Invalidate();
+            }
             ApplyRoundRegion();
         }
 
@@ -544,7 +592,7 @@ namespace RobloxMultiHub
             long lp = m.LParam.ToInt64();
             Point screen = new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
             Point c = PointToClient(screen);
-            const int edge = 6, corner = 14;
+            int edge = WindowState == FormWindowState.Maximized ? 0 : 6;
             bool l = c.X < edge, r = c.X >= ClientSize.Width - edge, t = c.Y < edge, b = c.Y >= ClientSize.Height - edge;
             if (t && l) { m.Result = (IntPtr)13; return; }        // HTTOPLEFT
             if (t && r) { m.Result = (IntPtr)14; return; }        // HTTOPRIGHT
@@ -631,23 +679,18 @@ namespace RobloxMultiHub
             page.Controls.Add(goLaunch);
         }
 
-        static readonly string[] PageOrder = new string[] { "Sessions", "Home", "Launch", "Servers", "Layout", "Monitor", "Presets", "Perf", "Beta", "Settings", "Help" };
 
         void ShowPage(string key)
         {
-            // the page that is really visible right now (a page still sliding in is not docked)
-            Panel fromP = null;
-            foreach (KeyValuePair<string, Panel> kv in pages)
-            {
-                if (kv.Value.Visible && kv.Value.Dock == DockStyle.Fill && kv.Key != key) fromP = kv.Value;
-                else if (kv.Key != key) { kv.Value.Visible = false; kv.Value.Dock = DockStyle.None; }
-            }
-            if (key == "Sessions" && !split.Panel1Collapsed)
+            foreach (KeyValuePair<string, Panel> page in pages)
+                if (page.Key != key) page.Value.Visible = false;
+            bool showAccounts = key == "Home" || key == "Launch" || key == "Servers";
+            if (!showAccounts && !split.Panel1Collapsed)
             {
                 accountsSplitWidth = split.SplitterDistance;
                 split.Panel1Collapsed = true;
             }
-            else if (key != "Sessions" && split.Panel1Collapsed)
+            else if (showAccounts && split.Panel1Collapsed)
             {
                 split.Panel1Collapsed = false;
                 int limit = split.ClientSize.Width - split.Panel2MinSize - split.SplitterWidth;
@@ -664,32 +707,9 @@ namespace RobloxMultiHub
             if (key == "Monitor") RefreshMonitor();
             if (key == "Presets") RefreshPresetList();
 
-            if (fromP == null || toP == fromP) { toP.Visible = true; toP.Dock = DockStyle.Fill; toP.BringToFront(); return; }
-
-            // slide the new page in over the old one, from the side the button was on
-            int fromIdx = Array.IndexOf(PageOrder, pages.FirstOrDefault(x => x.Value == fromP).Key);
-            int toIdx = Array.IndexOf(PageOrder, key);
-            int dir = toIdx > fromIdx ? 1 : -1;
-            Padding pad = pageHost.Padding;
-            Size sz = new Size(pageHost.ClientSize.Width - pad.Horizontal, pageHost.ClientSize.Height - pad.Vertical);
-            Point home = new Point(pad.Left, pad.Top);
-            fromP.Dock = DockStyle.None;
-            fromP.Location = home;
-            fromP.Size = sz;
-            toP.Size = sz;
+            toP.Dock = DockStyle.Fill;
             toP.Visible = true;
             toP.BringToFront();
-            int travel = 46;
-            Util.SetBuf(toP);
-            Anim.Cancel("page");
-            Anim.Go("page", Anim.Ms, delegate(float e)
-            {
-                toP.Location = new Point(home.X + (int)((1f - e) * travel * dir), home.Y);
-            }, delegate
-            {
-                fromP.Visible = false;
-                toP.Dock = DockStyle.Fill;
-            });
         }
 
         // Separate top-level window (no owner), so its 'Stay on top' never lifts the hub with it.
@@ -712,8 +732,7 @@ namespace RobloxMultiHub
             {
                 bool act = kv.Key == currentPage;
                 RoundButton b = kv.Value;
-                if (b.Active != act) b.Evolve(act ? 1f : 0f);
-                else if (act && b.Wipe != 1f && !b.Evolving) { b.Wipe = 1f; }
+                b.Wipe = act ? 1f : 0f;
                 b.Active = act;
                 b.Invalidate();
             }
@@ -842,22 +861,22 @@ namespace RobloxMultiHub
             string st = MultiInstance.State;
             if (!MultiInstance.Enabled)
             {
-                lblMulti.Text = "Multi-instance: OFF  (only ONE Roblox window)\r\nClick here to turn it on in Settings.";
+                lblMulti.Text = "Multi-instance off";
                 lblMulti.ForeColor = Theme.Warn;
             }
             else if (st == "Active")
             {
-                lblMulti.Text = "Multi-instance: ACTIVE\r\nLaunch Roblox only from this app.";
+                lblMulti.Text = "●  Multi-instance active";
                 lblMulti.ForeColor = Theme.Good;
             }
             else if (st == "Waiting")
             {
-                lblMulti.Text = "Multi-instance: WAITING\r\nClose all Roblox, or restart your PC, then reopen.";
+                lblMulti.Text = "Multi-instance waiting";
                 lblMulti.ForeColor = Theme.Warn;
             }
             else
             {
-                lblMulti.Text = "Multi-instance: " + st + "\r\nTry restarting your PC, then reopen this app.";
+                lblMulti.Text = "Multi-instance " + st.ToLowerInvariant();
                 lblMulti.ForeColor = Theme.Bad;
             }
         }
@@ -929,7 +948,8 @@ namespace RobloxMultiHub
             UpdateMultiChip();
             UsageMonitor.Update();
             UpdateStatusCells();
-            if (startMinimized) WindowState = FormWindowState.Minimized;
+            MaximizedBounds = Screen.FromControl(this).WorkingArea;
+            WindowState = startMinimized ? FormWindowState.Minimized : FormWindowState.Maximized;
             FirstRun();
             if (Store.Settings.MultiInstance) MultiInstance.Start();
             StartupChecks();

@@ -27,6 +27,7 @@ namespace RobloxMultiHub
     {
         public string Kind = "";        // "", "primary", "danger", "nav"
         public bool Active;             // highlighted state of nav / toggle buttons
+        public string Glyph = "";
         public bool LeftAlign;          // left-align the text (sidebar items) instead of centering
         public float Opacity = 1f;      // 0..1, applied while painting (used for show/hide animations)
         public float TextOpacity = 1f;  // text can fade faster than the body while a button shrinks
@@ -149,7 +150,7 @@ namespace RobloxMultiHub
             }
             else if (Kind == "nav")
             {
-                if (Active) { fill = Theme.Accent; text = Color.White; }
+                if (Active) { fill = Theme.Sel; text = Theme.Text; }
                 else { fill = hover ? Theme.Panel2 : Theme.Panel; text = hover ? Theme.Text : Theme.Muted; }
                 border = fill;
             }
@@ -197,7 +198,7 @@ namespace RobloxMultiHub
                                 c.AddEllipse(o.X - rr, o.Y - rr, rr * 2, rr * 2);
                                 g.SetClip(c, System.Drawing.Drawing2D.CombineMode.Intersect);
                             }
-                            using (SolidBrush ab = new SolidBrush(Theme.Accent)) g.FillPath(ab, path);
+                            using (SolidBrush ab = new SolidBrush(Theme.Sel)) g.FillPath(ab, path);
                             g.ResetClip();
                         }
                         else
@@ -207,7 +208,7 @@ namespace RobloxMultiHub
                             float w = Math.Max(0f, Math.Min(1f, CurrentGrow()));
                             int a = (int)(255 * w);
                             if (a > 2)
-                                using (SolidBrush ab = new SolidBrush(Color.FromArgb(a, Theme.Accent))) g.FillPath(ab, path);
+                                using (SolidBrush ab = new SolidBrush(Color.FromArgb(a, Theme.Sel))) g.FillPath(ab, path);
                         }
                     }
                 }
@@ -237,9 +238,27 @@ namespace RobloxMultiHub
             }
             Rectangle tr = r;
             TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
-            if (LeftAlign) { tr = new Rectangle(r.Left + 12, r.Top, r.Width - 16, r.Height); flags |= TextFormatFlags.Left; }
+            if (LeftAlign)
+            {
+                int start = string.IsNullOrEmpty(Glyph) ? 12 : 39;
+                tr = new Rectangle(r.Left + start, r.Top, Math.Max(1, r.Width - start - 7), r.Height);
+                flags |= TextFormatFlags.Left;
+                if (Active && Kind == "nav")
+                {
+                    using (var rail = new SolidBrush(Tint.Shift(Theme.Accent, 41)))
+                        g.FillRectangle(rail, 2, 7, 3, Math.Max(1, r.Height - 14));
+                }
+            }
             else flags |= TextFormatFlags.HorizontalCenter;
+            if (!string.IsNullOrEmpty(Glyph))
+            {
+                var glyphBounds = LeftAlign ? new Rectangle(10, 0, 22, Height) : r;
+                TextRenderer.DrawText(g, Glyph, Theme.IconFont, glyphBounds, drawText,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
             TextRenderer.DrawText(g, Text, Font, tr, Fade(curText, TextOpacity * Opacity), flags);
+            if (Focused && ShowFocusCues)
+                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(r, -4, -4), Theme.Muted, drawFill);
 
             // repaint on the shared clock while anything is in motion; settle = leave the animating set
             if (rippling || growing || Diff(curFill, fill) + Diff(curText, text) + Diff(curBorder, border) > 4) RunAnim();
@@ -597,6 +616,7 @@ namespace RobloxMultiHub
     public class RoundPanel : Panel
     {
         public int Radius = 14;
+        public bool GlassSurface;
 
         public RoundPanel()
         {
@@ -613,7 +633,12 @@ namespace RobloxMultiHub
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
             using (GraphicsPath path = Shapes.Round(r, Radius))
             {
-                using (SolidBrush b = new SolidBrush(BackColor)) g.FillPath(b, path);
+                if (GlassSurface && Theme.Dark)
+                {
+                    using (var sheen = new LinearGradientBrush(r, Tint.Shift(BackColor, 5), Tint.Shift(BackColor, -3), 78f))
+                        g.FillPath(sheen, path);
+                }
+                else using (SolidBrush b = new SolidBrush(BackColor)) g.FillPath(b, path);
                 using (Pen pen = new Pen(Theme.Dark ? Tint.Shift(BackColor, 10) : Theme.Border)) g.DrawPath(pen, path);
             }
         }
@@ -622,6 +647,22 @@ namespace RobloxMultiHub
     // Text input with rounded border. Wraps a borderless TextBox and forwards the members the app uses.
     public class RoundTextBox : Control
     {
+        string cue = "";
+
+        public string Cue
+        {
+            get { return cue; }
+            set { cue = value ?? ""; UpdateCue(); }
+        }
+
+        void UpdateCue()
+        {
+            if (tb.IsHandleCreated) SendCue(tb.Handle, 0x1501, IntPtr.Zero, cue);
+        }
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
+        static extern IntPtr SendCue(IntPtr window, uint message, IntPtr option, string text);
+
         readonly TextBox tb = new TextBox();
         bool focused;
 
@@ -630,6 +671,7 @@ namespace RobloxMultiHub
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             tb.BorderStyle = BorderStyle.None;
             tb.Font = Theme.Base;
+            tb.HandleCreated += delegate { UpdateCue(); };
             Controls.Add(tb);
             Height = 28;
             tb.TextChanged += delegate { OnTextChanged(EventArgs.Empty); };

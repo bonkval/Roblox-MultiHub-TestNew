@@ -12,7 +12,6 @@ namespace RobloxMultiHub
     {
         // ===== Links =====  The Support section buttons open these.
         const string DonateUrl = "https://buymeacoffee.com/rbxmultihub";
-        const string DiscordUrl = "https://discord.gg/TCrVyjYhHr";
 
         CheckBox chkMulti;
         ComboBox cbMethod;
@@ -209,7 +208,7 @@ namespace RobloxMultiHub
             p.Section("Discord status (Rich Presence)");
             chkDiscordRpc = Ui.Chk("Show \"Playing Roblox MultiHub\" on my Discord profile", S.DiscordRpc, null);
             p.Opt("Shows the app on your Discord profile.",
-                "Like other apps that show \"Playing ...\" on your profile. It needs a Discord Application ID (below). While it is on, your Discord shows Playing Roblox MultiHub, how many accounts are running, how long it has been open, and two buttons (Get Roblox MultiHub / Join Discord) that other people can click. It talks only to the Discord app on your own PC - no bot token, nothing is uploaded. Needs the Discord desktop app to be running.",
+                "Like other apps that show \"Playing ...\" on your profile. It needs a Discord Application ID (below). While it is on, your Discord shows Playing Roblox MultiHub, how many accounts are running, how long it has been open, and a ValMultiRBX download link. It talks only to the Discord app on your own PC - no bot token, nothing is uploaded. Needs the Discord desktop app to be running.",
                 chkDiscordRpc);
             tbDiscordAppId = Ui.Txt(230, S.DiscordAppId);
             p.Opt("Your Discord Application ID.",
@@ -335,9 +334,6 @@ namespace RobloxMultiHub
             p.Opt("Free - donations keep it going.",
                 "This tool is built by our team in a lot of free time and stays completely free. If it saves you time and you want to say thanks, a small donation is hugely appreciated - it is never required and nothing is locked behind it. The button opens the donation page in your browser.",
                 Ui.Btn("Buy us a coffee", 170, delegate { OpenDonate(); }, "primary"));
-            p.Opt("News, help and tickets.",
-                "Opens the Roblox MultiHub Discord server in your browser: announcements, update logs, a general chat and a support ticket system if you need help.",
-                Ui.Btn("Join our Discord", 150, delegate { OpenLink(DiscordUrl, "Discord"); }, ""));
 
             p.Section("About");
             p.Hint("Independent project - not affiliated with Roblox.",

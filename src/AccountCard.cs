@@ -65,8 +65,8 @@ namespace RobloxMultiHub
     public class GradientButton : Button
     {
         bool hover;
-        public Color From = Color.FromArgb(124, 92, 252);
-        public Color To = Color.FromArgb(40, 200, 235);
+        public Color From = Color.Empty;
+        public Color To = Color.Empty;
         public Color CornerColor = Color.Empty;     // what shows behind the rounded corners (default: parent's colour)
 
         public GradientButton()
@@ -89,8 +89,8 @@ namespace RobloxMultiHub
             }
             else
             {
-                From = Color.FromArgb(124, 92, 252);
-                To = Color.FromArgb(40, 200, 235);
+                From = Color.Empty;
+                To = Color.Empty;
             }
             Invalidate();
         }
@@ -110,8 +110,8 @@ namespace RobloxMultiHub
             g.Clear(!CornerColor.IsEmpty ? CornerColor : (Parent != null ? Parent.BackColor : Theme.Panel));
             if (Width < 4 || Height < 4) return;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            Color a = Enabled ? From : Theme.Border;
-            Color b = Enabled ? To : Theme.Border;
+            Color a = Enabled ? (From.IsEmpty ? Tint.Shift(Theme.Accent, 13) : From) : Theme.Border;
+            Color b = Enabled ? (To.IsEmpty ? Theme.Accent : To) : Theme.Border;
             if (hover && Enabled) { a = Lighten(a); b = Lighten(b); }
             using (GraphicsPath path = Shapes.Round(r, 9))
             using (LinearGradientBrush br = new LinearGradientBrush(r, a, b, LinearGradientMode.Horizontal))
@@ -163,13 +163,14 @@ namespace RobloxMultiHub
         {
             base.OnPaint(e);
             int y = Math.Max(0, (Height - NeededHeight()) / 2);
-            int w = Width;
+            int w = Math.Max(1, Width - 21);
+            using (var separator = new Pen(Theme.Border)) e.Graphics.DrawLine(separator, 0, 3, 0, Height - 4);
             int h1 = LineH(Caption.Font);
             int h2 = LineH(Value.Font);
             int h3 = LineH(Sub.Font);
-            TextRenderer.DrawText(e.Graphics, Caption.Text, Caption.Font, new Rectangle(0, y, w, h1), Theme.Muted, Flags);
-            TextRenderer.DrawText(e.Graphics, Value.Text, Value.Font, new Rectangle(0, y + h1, w, h2), Theme.Text, Flags);
-            TextRenderer.DrawText(e.Graphics, Sub.Text, Sub.Font, new Rectangle(1, y + h1 + h2, w - 1, h3), Theme.Muted, Flags);
+            TextRenderer.DrawText(e.Graphics, Caption.Text, Caption.Font, new Rectangle(14, y, w, h1), Theme.Muted, Flags);
+            TextRenderer.DrawText(e.Graphics, Value.Text, Value.Font, new Rectangle(14, y + h1, w, h2), Theme.Text, Flags);
+            TextRenderer.DrawText(e.Graphics, Sub.Text, Sub.Font, new Rectangle(14, y + h1 + h2, w, h3), Theme.Muted, Flags);
         }
 
         public void SetTip(string tip)

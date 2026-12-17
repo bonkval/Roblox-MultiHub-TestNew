@@ -7,13 +7,12 @@ using System.Threading.Tasks;
 namespace RobloxMultiHub
 {
     // Discord Rich Presence: shows "Playing Roblox MultiHub" on your Discord profile while the app runs,
-    // with how many accounts are running, a timer, and "Get Roblox MultiHub" / "Join Discord" buttons.
+    // with how many accounts are running, a timer, and a "Get ValMultiRBX" button.
     // It talks to the Discord app already on your PC over its local IPC pipe - no bot token, no library,
     // and nothing leaves your PC except to Discord itself. Needs a Discord Application ID (Settings).
     public static class DiscordRpc
     {
-        const string DownloadUrl = "https://github.com/Roblox-MultiHub/Roblox-MultiHub/raw/main/download/RobloxMultiHub.zip";
-        const string DiscordInvite = "https://discord.gg/TCrVyjYhHr";
+        const string DownloadUrl = "https://github.com/bonkval/Roblox-MultiHub-TestNew/raw/main/download/RobloxMultiHub.zip";
 
         static NamedPipeClientStream pipe;
         static bool ready;
@@ -68,8 +67,7 @@ namespace RobloxMultiHub
             activity["assets"] = assets;
             activity["buttons"] = new object[]
             {
-                new Dictionary<string, object> { { "label", "Get Roblox MultiHub" }, { "url", DownloadUrl } },
-                new Dictionary<string, object> { { "label", "Join Discord" }, { "url", DiscordInvite } }
+                new Dictionary<string, object> { { "label", "Get ValMultiRBX" }, { "url", DownloadUrl } },
             };
             Dictionary<string, object> args = new Dictionary<string, object>();
             args["pid"] = System.Diagnostics.Process.GetCurrentProcess().Id;
