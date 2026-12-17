@@ -4,7 +4,7 @@
 ; Output: installer\Output\ValMultiRBX-Setup.exe  (per-user, no admin needed).
 
 #define AppName "ValMultiRBX"
-#define AppVersion "1.4.11"
+#define AppVersion "1.4.12"
 #define AppExe "RobloxMultiHub.exe"
 
 [Setup]
